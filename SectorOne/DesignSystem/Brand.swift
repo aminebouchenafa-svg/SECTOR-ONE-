@@ -6,54 +6,7 @@ import SectorOneCore
 // tuiles KPI vitrées, barre d'onglets à micro central surélevé.
 // Volontairement dessinés en SwiftUI (vectoriel, jour/nuit, aucune image importée).
 
-/// Logo SECTOR ONE : ruban en « S », onde vocale au centre, avion en sortie de virage.
-struct SectorOneLogo: View {
-    var size: CGFloat = 72
-    var showsWordmark = false
-
-    var body: some View {
-        VStack(spacing: size * 0.08) {
-            ZStack {
-                SRibbon()
-                    .stroke(LinearGradient(colors: [DS.Palette.accent, Color(rgb: 0xCBD5E1), DS.Palette.brandOrange],
-                                           startPoint: .topTrailing, endPoint: .bottomLeading),
-                            style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round, lineJoin: .round))
-                    .shadow(color: DS.Palette.accent.opacity(0.45), radius: size * 0.08)
-                HStack(spacing: size * 0.025) {
-                    ForEach([0.25, 0.5, 0.9, 0.55, 0.3], id: \.self) { h in
-                        Capsule().fill(DS.Palette.cyan).frame(width: size * 0.03, height: size * 0.22 * h)
-                    }
-                }
-                Image(systemName: "airplane")
-                    .font(.system(size: size * 0.2, weight: .bold))
-                    .foregroundStyle(DS.Palette.textPrimary)
-                    .rotationEffect(.degrees(-28))
-                    .offset(x: size * 0.4, y: -size * 0.36)
-            }
-            .frame(width: size, height: size)
-            if showsWordmark {
-                Text("SECTOR ONE")
-                    .font(.system(size: size * 0.2, weight: .heavy, design: .default))
-                    .tracking(size * 0.02)
-                    .foregroundStyle(DS.Palette.navy)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("SECTOR ONE")
-    }
-}
-
-struct SRibbon: Shape {
-    func path(in r: CGRect) -> Path {
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * r.width, y: r.minY + y * r.height) }
-        var path = Path()
-        path.move(to: p(0.80, 0.20))
-        path.addCurve(to: p(0.28, 0.35), control1: p(0.60, 0.04), control2: p(0.18, 0.12))
-        path.addCurve(to: p(0.74, 0.66), control1: p(0.36, 0.50), control2: p(0.72, 0.47))
-        path.addCurve(to: p(0.18, 0.80), control1: p(0.78, 0.90), control2: p(0.36, 0.97))
-        return path
-    }
-}
+// Logo : voir `SectorOneLogo` dans ThemedComponents.swift (image fournie, identique dans tous les skins).
 
 /// Épaulette de commandant (4 galons dorés), utilisée dans l'en-tête d'accueil.
 struct Epaulette: View {
@@ -81,14 +34,11 @@ struct KPITile: View {
 
     var body: some View {
         HStack(spacing: DS.Spacing.m) {
-            Image(systemName: icon)
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(color)
-                .frame(width: 40, height: 40)
-                .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: DS.Radius.m, style: .continuous))
+            ThemedIcon(symbol: icon, color: color, size: 22)
+                .frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 0) {
                 Text(label).font(.subheadline.weight(.medium)).foregroundStyle(DS.Palette.textPrimary).lineLimit(1)
-                Text("\(value)").font(.system(.title, design: .rounded).weight(.bold)).foregroundStyle(color).monospacedDigit()
+                Text("\(value)").font(DS.Typography.metric).foregroundStyle(color).monospacedDigit()
             }
             Spacer(minLength: 0)
         }
@@ -106,10 +56,8 @@ struct ModuleTile: View {
 
     var body: some View {
         VStack(spacing: DS.Spacing.s) {
-            Image(systemName: icon)
-                .font(.system(size: 28, weight: .regular))
-                .foregroundStyle(LinearGradient(colors: [color, color.opacity(0.7)], startPoint: .top, endPoint: .bottom))
-                .frame(height: 34)
+            ThemedIcon(symbol: icon, color: color, size: 24)
+                .frame(height: 40)
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(DS.Palette.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, minHeight: 74)
@@ -214,34 +162,44 @@ struct SectorTabBar: View {
     }
 }
 
-/// Barre d'actions rapides iPad / Mac (bas de l'accueil), micro au centre.
+/// Barre de commande (iPad / Mac) : capture vocale, recherche universelle, tâche, note, dossier, assistant.
+/// Raccourcis clavier : ⇧⌘R mémo · ⌘F recherche · ⌘N tâche · ⌥⌘N note · ⇧⌘D dossier · ⇧⌘A assistant.
 struct QuickActionBar: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
         HStack(spacing: DS.Spacing.l) {
-            action("square.and.pencil", "Nouvelle note") { appState.showNewNote = true }
-            action("magnifyingglass", "Rechercher") { appState.showSearch = true }
-            MicButton(size: 62) { appState.startRecording() }
-            action("checklist", "Nouvelle tâche") { appState.showNewTask = true }
-            action("folder.badge.plus", "Nouveau dossier") { appState.showNewCase = true }
+            action("magnifyingglass", "Rechercher", "f", []) { appState.showSearch = true }
+            action("checklist", "Tâche", "n", [.command]) { appState.showNewTask = true }
+            action("square.and.pencil", "Note", "n", [.command, .option]) { appState.showNewNote = true }
+            MicButton(size: 58) { appState.startRecording() }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+            action("folder.badge.plus", "Dossier", "d", [.command, .shift]) { appState.showNewCase = true }
+            action("sparkles", "Assistant IA", "a", [.command, .shift]) { appState.showAssistant = true }
         }
         .padding(.horizontal, DS.Spacing.xl)
-        .padding(.vertical, DS.Spacing.s)
+        .padding(.vertical, DS.Spacing.xs)
         .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(DS.Palette.glassStroke.opacity(0.5), lineWidth: 1))
-        .shadow(color: .black.opacity(0.18), radius: 16, y: 6)
+        .overlay(Capsule().strokeBorder(LinearGradient(colors: [DS.Palette.glowPrimary.opacity(0.7), DS.Palette.glowSecondary.opacity(0.5)],
+                                                       startPoint: .leading, endPoint: .trailing), lineWidth: 1))
+        .shadow(color: DS.Palette.glowPrimary.opacity(0.25 * ThemeManager.shared.glowIntensity), radius: 16, y: 6)
     }
 
-    private func action(_ icon: String, _ label: String, _ run: @escaping () -> Void) -> some View {
+    private func action(_ icon: String, _ label: String, _ key: Character, _ modifiers: EventModifiers, _ run: @escaping () -> Void) -> some View {
         Button(action: run) {
-            VStack(spacing: 4) {
+            VStack(spacing: 3) {
                 Image(systemName: icon).font(.title3)
                 Text(label).font(.caption2.weight(.medium))
             }
             .foregroundStyle(DS.Palette.textPrimary)
-            .frame(minWidth: 72, minHeight: 44)
+            .frame(minWidth: 64, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .keyboardShortcut(KeyEquivalent(key), modifiers: modifiers.isEmpty ? .command : modifiers)
+        #if os(iOS)
+        .hoverEffect(.highlight)
+        #endif
+        .accessibilityLabel(label)
     }
 }

@@ -1,5 +1,8 @@
 import SwiftUI
 import SwiftData
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @main
 struct SectorOneApp: App {
@@ -13,6 +16,10 @@ struct SectorOneApp: App {
         container = PersistenceController.makeContainer()
         NotificationService.shared.configure(container: container)
         AppLock.shared.lockAtLaunchIfNeeded()
+        #if canImport(UIKit)
+        // iPad et Mac (Catalyst) : skin « grand écran » distinct de l'iPhone.
+        ThemeManager.shared.isLargeDevice = UIDevice.current.userInterfaceIdiom != .phone
+        #endif
     }
 
     var body: some Scene {
@@ -20,8 +27,7 @@ struct SectorOneApp: App {
             RootView()
                 .environment(appState)
                 .environment(settings)
-                .preferredColorScheme(colorScheme)
-                .tint(DS.Palette.accent)
+                .themeProvider()
                 .overlay {
                     if lock.isLocked { LockView().transition(.opacity) }
                 }
@@ -41,14 +47,6 @@ struct SectorOneApp: App {
                 .onOpenURL { url in appState.handle(url: url) }
         }
         .modelContainer(container)
-    }
-
-    private var colorScheme: ColorScheme? {
-        switch settings.appearance {
-        case "light": return .light
-        case "dark": return .dark
-        default: return nil
-        }
     }
 
     @MainActor

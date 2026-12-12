@@ -167,13 +167,86 @@ struct DashboardView: View {
             }
         } else {
             VStack(spacing: DS.Spacing.m) {
-                ZStack(alignment: .top) {
-                    RunwayHorizon(height: 150)
-                    SectorOneLogo(size: 92).padding(.top, DS.Spacing.s)
-                }
+                phoneHero
                 todayCounters
             }
         }
+    }
+
+    private var alertCount: Int { overdueTasks.count + waitingCases.count + memosToProcess.count }
+
+    /// En-tête iPhone propre à chaque skin (même contenu, composition différente).
+    @ViewBuilder private var phoneHero: some View {
+        switch ThemeManager.shared.theme.layout.phoneHeader {
+        case .runwayHero:
+            ZStack(alignment: .top) {
+                RunwayHorizon(height: 150)
+                SectorOneLogo(size: 92).padding(.top, DS.Spacing.s)
+            }
+        case .cinematicBadges:
+            HStack(alignment: .center) {
+                Epaulette()
+                Spacer()
+                SectorOneLogo(size: 112)
+                Spacer()
+                bellButton
+            }
+            .padding(.vertical, DS.Spacing.m)
+        case .hudRadar:
+            ZStack {
+                ForEach(1...3, id: \.self) { i in
+                    Circle().stroke(DS.Palette.cyan.opacity(0.18 + 0.08 * Double(i)), lineWidth: 1)
+                        .frame(width: 90 + CGFloat(i) * 34, height: 90 + CGFloat(i) * 34)
+                }
+                ForEach(0..<24, id: \.self) { i in
+                    Rectangle().fill(DS.Palette.cyan.opacity(0.6)).frame(width: 1, height: i % 6 == 0 ? 10 : 5)
+                        .offset(y: -96).rotationEffect(.degrees(Double(i) * 15))
+                }
+                SectorOneLogo(size: 96)
+            }
+            .frame(maxWidth: .infinity, minHeight: 200)
+            .overlay(alignment: .topTrailing) { bellButton }
+            .accessibilityElement(children: .contain)
+        case .glassBanner:
+            VStack(spacing: DS.Spacing.m) {
+                HStack {
+                    bellButton
+                    Spacer()
+                    SectorOneLogo(size: 96)
+                    Spacer()
+                    NavigationLink { SettingsView() } label: {
+                        Image(systemName: "person").font(.title3).frame(width: 44, height: 44)
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
+                    .accessibilityLabel("Profil et paramètres")
+                }
+                if let next = upcoming.first {
+                    HStack(spacing: DS.Spacing.m) {
+                        ThemedIcon(symbol: "calendar", color: DS.Palette.accent, size: 22)
+                        VStack(alignment: .leading) {
+                            Text("Prochaine échéance").font(.caption).foregroundStyle(DS.Palette.textSecondary)
+                            Text(next.title).font(.subheadline.weight(.semibold)).foregroundStyle(DS.Palette.textPrimary).lineLimit(1)
+                            Text(next.date.dayTimeFrench).font(.caption).foregroundStyle(DS.Palette.textSecondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right.2").foregroundStyle(DS.Palette.textSecondary)
+                    }
+                    .card(padding: DS.Spacing.m)
+                }
+            }
+        }
+    }
+
+    private var bellButton: some View {
+        NavigationLink { RemindersView() } label: {
+            Image(systemName: "bell").font(.title3).foregroundStyle(DS.Palette.textPrimary)
+                .frame(width: 44, height: 44)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(alignment: .topTrailing) {
+                    if alertCount > 0 { Circle().fill(DS.Palette.brandOrange).frame(width: 10, height: 10).offset(x: -6, y: 6) }
+                }
+        }
+        .accessibilityLabel(alertCount > 0 ? "Notifications : \(alertCount) élément(s) à traiter" : "Notifications")
     }
 
     private var greetingCard: some View {
@@ -234,7 +307,34 @@ struct DashboardView: View {
 
     private var simulatorOpen: Int { openCases.filter { $0.category?.code == CategoryCode.simulator }.count }
 
-    private var kpiRow: some View {
+    @ViewBuilder private var kpiRow: some View {
+        if !isRegular && ThemeManager.shared.theme.layout.kpiStyleCompact {
+            HStack(spacing: DS.Spacing.s) {
+                kpiChip("flag.fill", priorities.count, DS.Palette.brandOrange, "Priorités") { TasksView(initialFilter: .today) }
+                kpiChip("calendar", todayTasks.count, DS.Palette.accent, "Aujourd'hui") { TasksView(initialFilter: .today) }
+                kpiChip("airplane", simulatorOpen, DS.Palette.cyan, "Simulateur") { CasesListView(filter: .category(CategoryCode.simulator)) }
+                kpiChip("checklist", openTasks.count, DS.Palette.accent, "Tâches") { TasksView(initialFilter: .all) }
+            }
+        } else {
+            kpiGrid
+        }
+    }
+
+    private func kpiChip<D: View>(_ icon: String, _ value: Int, _ color: Color, _ label: String, @ViewBuilder destination: @escaping () -> D) -> some View {
+        NavigationLink { destination() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: icon).foregroundStyle(color)
+                Text("\(value)").font(DS.Typography.metric.weight(.semibold)).foregroundStyle(DS.Palette.textPrimary).monospacedDigit()
+                    .minimumScaleFactor(0.6)
+            }
+            .frame(maxWidth: .infinity)
+            .card(padding: DS.Spacing.s, glow: color)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(label) : \(value)")
+    }
+
+    private var kpiGrid: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: isRegular ? 200 : 150), spacing: DS.Spacing.m)], spacing: DS.Spacing.m) {
             NavigationLink { TasksView(initialFilter: .today) } label: {
                 KPITile(icon: "flag.fill", label: "Priorités", value: priorities.count, color: DS.Palette.brandOrange)

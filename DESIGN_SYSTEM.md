@@ -1,5 +1,31 @@
 # Design system
 
+## Moteur de thèmes (Multi-Skin Design Engine)
+Fichiers : `SectorOne/DesignSystem/ThemeEngine/`.
+
+| Élément | Rôle |
+|---|---|
+| `AppTheme` | Définition complète d'un skin : `ThemePalette` (jour + nuit), `ThemeTypography`, `ThemeEffects`, `ThemeAssets`, `ThemeLayout` |
+| `SkinCatalog` | Les 4 skins ; **ajouter un skin = ajouter une `AppTheme` ici** (+ ses ressources) |
+| `ThemeManager` | Skin actif (iPhone et iPad/Mac distincts), mode jour/nuit/auto, intensité lumineuse, transparence, animations, fonds cinématiques, aperçu temporaire, restauration. Préférences dans UserDefaults (`theme.*`) uniquement |
+| `ThemeProvider` | Modificateur racine (`.themeProvider()`) : schéma de couleurs, teinte, environnement |
+| `ThemedComponents` | Rendus qui changent de *forme* selon le skin : `card()`, `AppBackground`, `MicButton`, `ThemedIcon`, `SectorOneLogo`, `SidebarSelectionBackground` |
+| `ThemePreview` | Miniature autonome d'un skin (Studio d'apparence) |
+| `AdaptiveLayoutManager` | Classe de disposition (iPhone, iPad portrait, paysage, large) → colonnes Bento, panneau contextuel |
+
+Toutes les vues lisent `DS.Palette` / `DS.Typography`, qui lisent `ThemeManager.shared` : grâce à l'observation SwiftUI, tous les écrans se redessinent au changement de skin **sans recharger les données ni réinitialiser la navigation**. Les skins ne touchent jamais SwiftData.
+
+| Skin | Cartes | Fond cinématique | Icônes | Micro (halo) | En-tête iPhone | Typo |
+|---|---|---|---|---|---|---|
+| Neon Aviation | liseré lumineux bleu→orange | piste au crépuscule, feux scintillants | contour + halo | anneau néon | piste + logo | arrondie (chiffres) |
+| Obsidian Gold | noir, liseré or métallique | halos ambrés + trait de lumière | pleines dorées « 3D » | anneau or | épaulette · logo · cloche | serif (titres) |
+| Holographic HUD | fines, coins en équerre, lignes de balayage | grille technique + radar balayé | encadrées HUD | graduations | logo dans un radar | monospace |
+| Titanium Glass | verre dépoli, reflet haut | calques flous en mouvement lent | hiérarchiques sur verre | anneau de verre | cloche · logo · profil + bannière | standard |
+
+Invariants : **logo identique** (image fournie, sans inscription ; seul son halo change) ; **micro à cœur orange** dans tous les skins ; **couleurs de statut communes** (rouge, orange, jaune, bleu, vert, violet, gris + icône/libellé) ; séries de graphiques validées par skin (bleu, jamais l'orange de marque).
+
+Accessibilité / énergie : animations via `TimelineView` à 6–15 im/s, mises en pause si « Animations » est désactivé ou si « Réduire les animations » est actif ; « Réduire la transparence » → cartes opaques ; intensité 0 % → aucun halo.
+
 Fichiers : `SectorOne/DesignSystem/Theme.swift`, `Components.swift`.
 
 ## Thèmes

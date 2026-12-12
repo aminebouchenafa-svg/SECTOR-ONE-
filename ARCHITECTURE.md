@@ -48,6 +48,8 @@ Packages/SectorOneCore (Foundation uniquement, testé)
 7. Validation → `CaseFactory.commit` crée/met à jour dossiers, tâches, événements, rappels, personnes, historique → `NotificationService.resync`.
 
 ## Navigation
+- **iPad / Mac — SECTOR ONE Command Center** (`Features/CommandCenter`) : `NavigationSplitView` (navigation latérale permanente ou rétractable, 19 modules), tableau de bord **Bento** (`BentoLayout`, cartes de 1 à 4 colonnes, glisser-déposer, personnalisation enregistrée par appareil, restauration), **panneau contextuel** droit (`inspector`, masquable et redimensionnable : agenda du jour, échéances, relances, alertes, tâches urgentes, suggestions locales, dossier sélectionné), **barre de commande** (micro, recherche, tâche, note, dossier, assistant ; raccourcis clavier), **mode Focus** sur un dossier.
+- Modules sans écran métier dédié (Simulateur, Instruction en ligne/PL, Vols d'évaluation, Line Checks, Cours au sol, Projets, Documentation) = listes de dossiers filtrées, en attendant la Phase 2. Assistant IA : écran explicite « Phase 3 ».
 - iPhone : 5 onglets (Accueil, Dossiers, **Mémo** au centre — ouvre directement l'enregistrement —, Agenda, Tâches).
 - iPad / Mac : barre latérale (Pilotage + catégories d'activité + Paramètres). Les sections métier avancées (Simulateur, Line Checks…) sont en Phase 1 des listes de dossiers filtrées par catégorie ; les modules spécialisés arrivent en Phase 2.
 - Schéma d'URL `sectorone://record|task|note|today` pour Raccourcis et bouton Action.

@@ -31,6 +31,12 @@ Application personnelle de gestion de la formation PNT (B737 NG/MAX) pour un che
 - Un statut n'est jamais communiqué par la seule couleur : icône + libellé (`style` des enums).
 - Dynamic Type, modes jour/nuit, VoiceOver (`accessibilityLabel`) sur tout nouveau composant.
 
+## Skins (moteur de thèmes)
+- Les skins sont une couche de présentation : jamais d'accès aux données métier dans `ThemeEngine`.
+- Pas de couleur ni d'effet codé en dur dans un écran : passer par `DS.Palette`, `card()`, `ThemedIcon`, `MicButton`, `AppBackground`.
+- Logo : toujours `SectorOneLogo` (image `BrandLogo`), sans inscription ajoutée.
+- Nouveau skin : une `AppTheme` dans `SkinCatalog` + valider sa `chartSeries` avec le validateur de palette.
+
 ## Méthode de travail
 - Développer par phases (ROADMAP.md). Après chaque phase : compiler, lancer `swift test --package-path Packages/SectorOneCore`, vérifier navigation, persistance, notifications, états vides, modes jour/nuit, accessibilité ; mettre à jour CHANGELOG.md et ROADMAP.md.
 - Ne jamais prétendre avoir compilé ou testé ce qui ne l'a pas été.

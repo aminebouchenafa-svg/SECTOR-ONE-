@@ -10,6 +10,7 @@ final class AppState {
     enum SidebarItem: Hashable {
         case dashboard, inbox, memos, notes, cases, agenda, tasks, reminders, search, settings
         case category(String)
+        case module(AppModule)
     }
 
     struct EntityLink: Identifiable, Hashable {
@@ -23,6 +24,12 @@ final class AppState {
     var showNewNote = false
     var showNewTask = false
     var showNewCase = false
+    var showAssistant = false
+    var showAppearanceStudio = false
+    /// Dossier sélectionné dans le Command Center (affiché dans le panneau contextuel).
+    var selectedCaseID: UUID?
+    /// Mode Focus : un seul dossier, sans distraction.
+    var focusCaseID: UUID?
     var showSearch = false
     var openEntity: EntityLink?
 

@@ -95,9 +95,11 @@ struct SettingsView: View {
                 .disabled(!settings.biometricLockEnabled)
             } header: { Text("Sécurité") }
 
-            Section("Affichage") {
-                Picker("Apparence", selection: $settings.appearance) {
-                    Text("Automatique").tag("system"); Text("Jour – Executive Light").tag("light"); Text("Nuit – Midnight Aviation").tag("dark")
+            Section("Apparence") {
+                NavigationLink {
+                    AppearanceStudioView()
+                } label: {
+                    Label("Studio d'apparence", systemImage: "paintpalette")
                 }
                 Toggle("Retours haptiques", isOn: $settings.hapticsEnabled)
             }

@@ -3,61 +3,7 @@ import SectorOneCore
 
 // Composants réutilisables du design system.
 
-/// Carte « verre » : matériau translucide, liseré lumineux discret, ombre douce.
-/// Inspirée des références (cartes vitrées, halo bleu/orange) sans effet agressif :
-/// le halo reste faible et disparaît avec « Réduire la transparence ».
-struct CardModifier: ViewModifier {
-    var padding: CGFloat = DS.Spacing.l
-    var glow: Color? = nil
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var scheme
-
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: DS.Radius.l, style: .continuous)
-        content
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                if reduceTransparency {
-                    shape.fill(DS.Palette.card)
-                } else {
-                    shape.fill(DS.Palette.card.opacity(scheme == .dark ? 0.72 : 0.78))
-                        .background(.ultraThinMaterial, in: shape)
-                }
-            }
-            .overlay(
-                shape.strokeBorder(
-                    LinearGradient(colors: [DS.Palette.glassStroke.opacity(scheme == .dark ? 0.55 : 0.9),
-                                            (glow ?? DS.Palette.border).opacity(0.35),
-                                            DS.Palette.border.opacity(0.4)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing),
-                    lineWidth: 1)
-            )
-            .shadow(color: (glow ?? .black).opacity(glow == nil ? (scheme == .dark ? 0.35 : 0.06) : 0.22), radius: 14, y: 6)
-    }
-}
-
-extension View {
-    func card(padding: CGFloat = DS.Spacing.l, glow: Color? = nil) -> some View { modifier(CardModifier(padding: padding, glow: glow)) }
-
-    /// Fond d'écran standard : dégradé ciel + halo d'horizon très léger.
-    func screenBackground() -> some View {
-        background(AppBackground().ignoresSafeArea())
-    }
-}
-
-struct AppBackground: View {
-    @Environment(\.colorScheme) private var scheme
-    var body: some View {
-        ZStack {
-            LinearGradient(colors: [DS.Palette.backgroundTop, DS.Palette.backgroundBottom], startPoint: .top, endPoint: .bottom)
-            RadialGradient(colors: [DS.Palette.horizonGlow.opacity(scheme == .dark ? 0.16 : 0.18), .clear],
-                           center: .bottom, startRadius: 10, endRadius: 520)
-            RadialGradient(colors: [DS.Palette.accent.opacity(scheme == .dark ? 0.18 : 0.10), .clear],
-                           center: .topLeading, startRadius: 10, endRadius: 600)
-        }
-    }
-}
+// La carte (`card()`) et le fond (`screenBackground()`) sont définis par le moteur de thèmes : ThemedComponents.swift.
 
 /// Badge de statut : icône + libellé + couleur (jamais la couleur seule).
 struct StatusBadge: View {
@@ -148,9 +94,9 @@ struct SectionHeader: View {
     var body: some View {
         HStack(spacing: DS.Spacing.s) {
             if let icon { Image(systemName: icon).foregroundStyle(DS.Palette.accent) }
-            Text(title.uppercased())
+            Text(DS.Typography.uppercaseSections ? title.uppercased() : title)
                 .font(DS.Typography.sectionLabel)
-                .tracking(0.8)
+                .tracking(DS.Typography.sectionTracking)
                 .foregroundStyle(DS.Palette.textSecondary)
             Spacer()
             trailing
@@ -221,38 +167,6 @@ struct ProgressBarView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Progression \(completed) sur \(total)")
-    }
-}
-
-/// Bouton microphone principal : orange « balisage », halo bleu, comme dans les références.
-struct MicButton: View {
-    var size: CGFloat = 64
-    let action: () -> Void
-
-    var body: some View {
-        Button {
-            Haptics.tap()
-            action()
-        } label: {
-            ZStack {
-                Circle()
-                    .strokeBorder(DS.Palette.accent.opacity(0.55), lineWidth: 2)
-                    .frame(width: size * 1.22, height: size * 1.22)
-                    .shadow(color: DS.Palette.accent.opacity(0.5), radius: 10)
-                Circle()
-                    .fill(RadialGradient(colors: [DS.Palette.brandGold, DS.Palette.brandOrange, Color(rgb: 0x9A3412)],
-                                         center: .topLeading, startRadius: 2, endRadius: size))
-                    .shadow(color: DS.Palette.brandOrange.opacity(0.45), radius: 14, y: 4)
-                    .frame(width: size, height: size)
-                Image(systemName: "mic.fill")
-                    .font(.system(size: size * 0.38, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: size * 1.25, height: size * 1.25)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Nouveau mémo vocal")
-        .accessibilityHint("Démarre immédiatement un enregistrement")
     }
 }
 

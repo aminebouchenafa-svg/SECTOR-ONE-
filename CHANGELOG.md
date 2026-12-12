@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.2.0] — 2026-12-12 — Multi-Skin Design Engine + Command Center (non compilé)
+### Ajouté
+- Moteur de thèmes natif (AppTheme, ThemePalette, ThemeTypography, ThemeEffects, ThemeAssets, ThemeLayout, ThemeManager, ThemeProvider, ThemePreview, AdaptiveLayoutManager).
+- 4 skins : Neon Aviation, Obsidian Gold, Holographic HUD, Titanium Glass — cartes, fonds cinématiques, icônes, halo du micro, en-tête iPhone et sélection de navigation propres à chacun.
+- Studio d'apparence : aperçus, prévisualisation avant application, jour/nuit/auto, intensité lumineuse, transparence, animations, fonds cinématiques, skin distinct iPhone / iPad, restauration.
+- Logo et icône d'application à partir de l'image fournie (`BrandLogo`, `AppIcon`).
+- iPad / Mac : SECTOR ONE Command Center (navigation complète, Bento personnalisable, panneau contextuel, barre de commande avec raccourcis clavier, mode Focus).
+- Modules : Morning Briefing (déterministe), Personnel (fiches, correction des noms), Rapports (première version), Assistant IA (écran Phase 3 explicite + suggestions locales).
+
 ## [0.1.1] — 2026-12-12 — Direction visuelle (non compilée)
 ### Modifié
 - Design system aligné sur les images de référence : logo « S » vectoriel, cartes vitrées, fond ciel, accents orange de marque, micro orange à halo.
