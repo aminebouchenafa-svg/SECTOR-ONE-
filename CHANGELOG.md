@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.3.0] — 2026-12-12 — iPad sans Mac + Phase 2
+### Modifié
+- Projet converti au format **Swift Playgrounds** (`SectorOne.swiftpm`) : ouvrable et exécutable sur iPad.
+- Compilation iOS et tests exécutés automatiquement par GitHub Actions : **compilation réussie, tests verts** (première vérification réelle).
+### Corrigé (trouvé grâce aux tests)
+- « demain » était confondu avec le mois de « mai » : l'échéance des tâches dictées n'était pas retenue.
+- « à 10 heures » laissait « eures » dans le titre de la tâche.
+### Ajouté (Phase 2)
+- Line Checks, Simulateur (planning, permutations, suivi QT), instruction en ligne / PL, vols d'évaluation, cours au sol, projets, notification du Morning Briefing. Schéma de données V2 (migration légère).
+
 ## [0.2.1] — 2026-12-12 — Écarts du cahier « Multi-Skin » comblés (non compilé)
 ### Ajouté
 - iPad / Mac : deux modules côte à côte (écran partagé redimensionnable) et ouverture d'un module dans une nouvelle fenêtre.

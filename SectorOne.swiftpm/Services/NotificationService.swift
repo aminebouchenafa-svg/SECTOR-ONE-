@@ -21,6 +21,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
 
     var container: ModelContainer?
     var onOpenEntity: ((UUID, String) -> Void)?
+    var onOpenBriefing: (() -> Void)?
 
     private var center: UNUserNotificationCenter { UNUserNotificationCenter.current() }
 
@@ -57,9 +58,10 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         let passed = all.filter { $0.status == .scheduled && $0.triggerDate <= now }
         for r in passed { r.status = .delivered }
 
-        let slotted = Array(upcoming.prefix(Self.systemSlotLimit))
+        let slotted = Array(upcoming.prefix(Self.systemSlotLimit - 1)) // 1 place réservée au briefing
         let overflow = upcoming.dropFirst(Self.systemSlotLimit)
-        let wanted = Set(slotted.map(\.notificationIdentifier))
+        var wanted = Set(slotted.map(\.notificationIdentifier))
+        wanted.insert(Self.briefingIdentifier)
 
         let pending = await center.pendingNotificationRequests()
         let stale = pending.map(\.identifier).filter { !wanted.contains($0) }
@@ -72,6 +74,26 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         }
         for r in overflow { r.status = .pendingSlot }
         try? context.save()
+        await scheduleBriefing(hour: context.profile.briefingHour, minute: context.profile.briefingMinute)
+    }
+
+    static let briefingIdentifier = "sectorone.briefing.daily"
+
+    /// Invitation quotidienne à consulter le Morning Briefing (le briefing est calculé à l'ouverture de l'app :
+    /// aucune exécution en arrière-plan n'est supposée).
+    func scheduleBriefing(hour: Int, minute: Int) async {
+        center.removePendingNotificationRequests(withIdentifiers: [Self.briefingIdentifier])
+        guard UserDefaults.standard.object(forKey: "briefing.enabled") as? Bool ?? true else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Morning Briefing"
+        content.body = "Vos priorités du jour sont prêtes."
+        content.sound = .default
+        content.userInfo = ["briefing": true]
+        var comps = DateComponents()
+        comps.hour = hour
+        comps.minute = minute
+        try? await center.add(UNNotificationRequest(identifier: Self.briefingIdentifier, content: content,
+                                                    trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)))
     }
 
     private func schedule(_ reminder: ReminderItem) async {
@@ -107,6 +129,10 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         let entityID = (info["entityID"] as? String).flatMap(UUID.init)
         let entityType = info["entityType"] as? String ?? "case"
         let action = response.actionIdentifier
+        if info["briefing"] as? Bool == true {
+            await MainActor.run { self.onOpenBriefing?() }
+            return
+        }
         await MainActor.run {
             self.handle(action: action, reminderID: reminderID, entityID: entityID, entityType: entityType)
         }

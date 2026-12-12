@@ -77,6 +77,9 @@ struct SettingsView: View {
                 Section("Rappels") {
                     Stepper("Heure par défaut : \(String(format: "%02d:%02d", profile.defaultReminderHour, profile.defaultReminderMinute))",
                             value: Binding(get: { profile.defaultReminderHour }, set: { profile.defaultReminderHour = $0; try? context.save() }), in: 0...23)
+                    Stepper("Morning Briefing : \(String(format: "%02d:%02d", profile.briefingHour, profile.briefingMinute))",
+                            value: Binding(get: { profile.briefingHour }, set: { profile.briefingHour = $0; try? context.save()
+                                Task { await NotificationService.shared.resync() } }), in: 4...12)
                     NavigationLink("Centre des rappels") { RemindersView() }
                 }
                 Section("Programme") {

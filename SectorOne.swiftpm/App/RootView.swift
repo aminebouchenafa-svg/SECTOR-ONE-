@@ -34,6 +34,9 @@ struct RootView: View {
         .sheet(isPresented: $appState.showSearch) {
             NavigationStack { SearchView() }
         }
+        .sheet(isPresented: $appState.showBriefing) {
+            NavigationStack { BriefingView() }
+        }
         .sheet(isPresented: $appState.showAssistant) {
             NavigationStack { AssistantView() }
         }

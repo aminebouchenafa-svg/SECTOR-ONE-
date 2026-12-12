@@ -26,6 +26,7 @@ final class AppState {
     var showNewCase = false
     var showAssistant = false
     var showAppearanceStudio = false
+    var showBriefing = false
     /// Dossier sélectionné dans le Command Center (affiché dans le panneau contextuel).
     var selectedCaseID: UUID?
     /// Mode Focus : un seul dossier, sans distraction.

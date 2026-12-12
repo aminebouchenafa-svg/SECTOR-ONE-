@@ -98,6 +98,7 @@ struct SectorOneApp: App {
         let context = container.mainContext
         RecoveryService.recoverOrphanRecordings(context: context)
         NotificationService.shared.onOpenEntity = { id, type in appState.open(entityID: id, type: type) }
+        NotificationService.shared.onOpenBriefing = { appState.showBriefing = true }
         NetworkMonitor.shared.onBecameOnline = {
             Task { await MemoProcessor.shared.processQueue(context: context) }
         }
