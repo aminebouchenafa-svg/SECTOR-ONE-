@@ -361,10 +361,10 @@ struct DashboardView: View {
             NavigationLink { LineChecksView() } label: {
                 ModuleTile(icon: "checkmark.seal", title: "Line Checks", color: DS.Palette.cyan, badge: count(CategoryCode.lineChecks))
             }
-            NavigationLink { CasesListView(filter: .category(CategoryCode.groundCourses)) } label: {
+            NavigationLink { GroundCoursesView() } label: {
                 ModuleTile(icon: "graduationcap", title: "Cours au sol", color: DS.Palette.brandGold, badge: count(CategoryCode.groundCourses))
             }
-            NavigationLink { CasesListView(filter: .category(CategoryCode.evaluationFlights)) } label: {
+            NavigationLink { TrainingTrackListView(kind: .evaluation) } label: {
                 ModuleTile(icon: "airplane.departure", title: "Vols d'éval.", color: DS.Palette.brandOrange, badge: count(CategoryCode.evaluationFlights))
             }
             NavigationLink { InboxView() } label: {

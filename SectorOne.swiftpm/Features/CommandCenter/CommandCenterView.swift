@@ -117,7 +117,12 @@ struct ModuleRouter: View {
         case .settings: SettingsView()
         case .simulator: SimulatorView()
         case .lineChecks: LineChecksView()
-        case .lineTraining, .plTraining, .evaluationFlights, .groundCourses, .projects, .documentation:
+        case .lineTraining: TrainingTrackListView(kind: .lineTraining)
+        case .plTraining: TrainingTrackListView(kind: .plTraining)
+        case .evaluationFlights: TrainingTrackListView(kind: .evaluation)
+        case .groundCourses: GroundCoursesView()
+        case .projects: ProjectsView()
+        case .documentation:
             CasesListView(filter: .category(module.categoryCode ?? ""))
         }
     }
