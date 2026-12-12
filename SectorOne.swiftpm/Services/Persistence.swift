@@ -47,7 +47,7 @@ enum PersistenceController {
     /// (§38 : facultative, activée seulement avec consentement explicite).
     @MainActor
     static func makeContainer(inMemory: Bool = false) -> ModelContainer {
-        let schema = Schema(versionedSchema: SectorOneSchemaV1.self)
+        let schema = Schema(versionedSchema: SectorOneSchemaV2.self)
         let configuration = inMemory
             ? ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
             : ModelConfiguration(schema: schema, url: AppPaths.storeURL, cloudKitDatabase: .none)

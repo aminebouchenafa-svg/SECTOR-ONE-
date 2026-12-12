@@ -393,6 +393,100 @@ final class AttachmentItem {
     }
 }
 
+// MARK: - Phase 2 : Line Checks et planning simulateur
+
+/// Ligne du suivi des contrôles en ligne (reprend les codes du chef de secteur).
+@Model
+final class LineCheckRecord {
+    var id: UUID = UUID()
+    var name: String = ""
+    var employeeNumber: String?
+    var base: String?
+    var populationRaw: String = "CDB"
+    var lastCheck: Date?
+    var lastCheckUncertain: Bool = false
+    var plannedDate: Date?
+    var plannedUncertain: Bool = false
+    var statusRaw: String = LineCheckStatus.toSchedule.rawValue
+    var observation: String = ""
+    var checker: String = ""
+    var documentReceived: Bool = false
+    var importWarnings: [String] = []
+    var createdAt: Date = Date()
+    var updatedAt: Date = Date()
+    var isDemo: Bool = false
+
+    init(name: String) { self.name = name }
+
+    var status: LineCheckStatus {
+        get { LineCheckStatus(rawValue: statusRaw) ?? .toSchedule }
+        set { statusRaw = newValue.rawValue; updatedAt = Date() }
+    }
+    var population: LineCheckRow.Population { LineCheckRow.Population(rawValue: populationRaw) ?? .captain }
+}
+
+/// Séance du planning simulateur. Une permutation ne remplace JAMAIS la séance initiale
+/// avant confirmation : la proposition est conservée à part (`swapWithID`, confirmations).
+@Model
+final class SimSessionRecord {
+    var id: UUID = UUID()
+    var day: Date = Date()
+    var slot: Int = 1
+    var instructor: String = ""
+    var codeRaw: String = ""
+    var kindRaw: String = SimSessionKind.other.rawValue
+    var crewNumber: Int?
+    var lesson: Int?
+    var participants: [String] = []
+    var statusRaw: String = SimSessionStatus.scheduled.rawValue
+    var changeReason: String = ""
+    var notes: String = ""
+    // Permutation
+    var swapWithID: UUID?
+    var swapRequestedAt: Date?
+    var swapInstructorAvailable: Bool = false
+    var swapProgrammingConfirmed: Bool = false
+    var swapCrewConfirmed: Bool = false
+    var linkedCaseID: UUID?
+    var createdAt: Date = Date()
+    var isDemo: Bool = false
+
+    init(day: Date, slot: Int, code: SimSessionCode, instructor: String?) {
+        self.day = day
+        self.slot = slot
+        self.codeRaw = code.raw
+        self.kindRaw = code.kind.rawValue
+        self.crewNumber = code.crewNumber
+        self.lesson = code.lesson
+        self.participants = code.participants
+        self.instructor = instructor ?? ""
+    }
+
+    var kind: SimSessionKind { SimSessionKind(rawValue: kindRaw) ?? .other }
+    var status: SimSessionStatus {
+        get { SimSessionStatus(rawValue: statusRaw) ?? .scheduled }
+        set { statusRaw = newValue.rawValue }
+    }
+}
+
+enum SimSessionStatus: String, CaseIterable, Codable {
+    case scheduled = "SCHEDULED", swapRequested = "SWAP_REQUESTED", swapPending = "SWAP_PENDING", swapConfirmed = "SWAP_CONFIRMED",
+         cancelled = "CANCELLED", postponed = "POSTPONED", toReschedule = "TO_RESCHEDULE", done = "DONE"
+
+    var label: String {
+        switch self {
+        case .scheduled: return "Programmé"
+        case .swapRequested: return "Permutation demandée"
+        case .swapPending: return "Permutation en attente"
+        case .swapConfirmed: return "Permutation confirmée"
+        case .cancelled: return "Annulé"
+        case .postponed: return "Reporté"
+        case .toReschedule: return "À reprogrammer"
+        case .done: return "Effectué"
+        }
+    }
+}
+
 // MARK: - Schéma versionné
 
 enum SectorOneSchemaV1: VersionedSchema {
@@ -404,7 +498,17 @@ enum SectorOneSchemaV1: VersionedSchema {
     }
 }
 
+/// V2 (Phase 2) : ajout du suivi Line Checks et du planning simulateur. Aucune donnée existante modifiée.
+enum SectorOneSchemaV2: VersionedSchema {
+    static let versionIdentifier = Schema.Version(2, 0, 0)
+    static var models: [any PersistentModel.Type] {
+        SectorOneSchemaV1.models + [LineCheckRecord.self, SimSessionRecord.self]
+    }
+}
+
 enum SectorOneMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [SectorOneSchemaV1.self] }
-    static var stages: [MigrationStage] { [] }
+    static var schemas: [any VersionedSchema.Type] { [SectorOneSchemaV1.self, SectorOneSchemaV2.self] }
+    static var stages: [MigrationStage] {
+        [.lightweight(fromVersion: SectorOneSchemaV1.self, toVersion: SectorOneSchemaV2.self)]
+    }
 }

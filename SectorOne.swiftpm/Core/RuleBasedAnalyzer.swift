@@ -439,7 +439,7 @@ public struct RuleBasedAnalyzer: Sendable {
                 var dueClock: String?
                 for d in resolver.findAll(in: title) {
                     let relative = !d.matchedText.contains(where: \.isNumber) || d.hasTime || d.qualifier == .deadline
-                    let isMonthDate = FrenchCalendarNames.months.contains { d.matchedText.contains($0) }
+                    let isMonthDate = Self.containsMonthName(d.matchedText)
                     if d.qualifier == .deadline || (relative && !isMonthDate) {
                         due = d.day
                         if d.hasTime { dueClock = Self.clock(d) }
@@ -454,6 +454,12 @@ public struct RuleBasedAnalyzer: Sendable {
         return out
     }
 
+    /// Nom de mois en mot entier (« demain » contient « mai » : ne pas le confondre).
+    static func containsMonthName(_ text: String) -> Bool {
+        let words = Set(TextNormalizer.fold(text).split { !$0.isLetter }.map(String.init))
+        return FrenchCalendarNames.months.contains { words.contains($0) }
+    }
+
     static func isLetter(_ ns: NSString, at index: Int) -> Bool {
         guard let scalar = UnicodeScalar(ns.character(at: index)) else { return false }
         return CharacterSet.letters.contains(scalar)
@@ -465,7 +471,7 @@ public struct RuleBasedAnalyzer: Sendable {
 
     func isTaskDueDate(_ d: ResolvedDate, tasks: [AnalysisTask]) -> Bool {
         // Les dates relatives utilisées comme échéance d'une tâche ne sont pas des événements.
-        let isMonthDate = FrenchCalendarNames.months.contains { d.matchedText.contains($0) } || d.matchedText.contains("/")
+        let isMonthDate = Self.containsMonthName(d.matchedText) || d.matchedText.contains("/")
         return !isMonthDate && tasks.contains { $0.dueDate == d.day }
     }
 

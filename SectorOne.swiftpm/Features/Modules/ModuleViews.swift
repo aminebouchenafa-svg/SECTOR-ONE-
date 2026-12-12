@@ -246,7 +246,7 @@ struct ReportsView: View {
         let doneTasks = tasks.filter { ($0.completedAt ?? .distantPast) >= start }
         let overdue = tasks.filter(\.isOverdue)
         let waiting = cases.filter { $0.status.isOpen && $0.status.isWaiting }
-        let byCategory = categories.map { LabeledCount(id: $0.name, value: created.filter { c in c.category?.id == $0.id }.count) }
+        let byCategory = categories.map { cat in LabeledCount(id: cat.name, value: created.filter { $0.category?.id == cat.id }.count) }
             .filter { $0.value > 0 }.sorted { $0.value > $1.value }
 
         ScrollView {
