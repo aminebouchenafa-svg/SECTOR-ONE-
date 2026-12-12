@@ -437,7 +437,7 @@ struct OnboardingView: View {
     var body: some View {
         VStack(spacing: DS.Spacing.xl) {
             Spacer()
-            Image(systemName: "airplane.circle.fill").font(.system(size: 72)).foregroundStyle(DS.Palette.accent)
+            SectorOneLogo(size: 120)
             VStack(spacing: DS.Spacing.s) {
                 Text(profile.appName).font(.largeTitle.weight(.heavy)).tracking(2)
                 Text("Intelligent Training Management").font(.headline).foregroundStyle(DS.Palette.textSecondary)
@@ -483,13 +483,14 @@ struct LockView: View {
 
     var body: some View {
         VStack(spacing: DS.Spacing.l) {
-            Image(systemName: "lock.fill").font(.system(size: 48)).foregroundStyle(DS.Palette.accent)
+            SectorOneLogo(size: 96)
+            Image(systemName: "lock.fill").font(.title2).foregroundStyle(DS.Palette.textSecondary)
             Text("SECTOR ONE verrouillé").font(.title2.bold())
             Button("Déverrouiller avec \(lock.biometryLabel)") { Task { await lock.unlock() } }.buttonStyle(.borderedProminent)
             if let e = lock.lastError { Text(e).font(.footnote).foregroundStyle(DS.Palette.urgent) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.Palette.background.ignoresSafeArea())
+        .background(AppBackground().ignoresSafeArea())
         .task { await lock.unlock() }
     }
 }

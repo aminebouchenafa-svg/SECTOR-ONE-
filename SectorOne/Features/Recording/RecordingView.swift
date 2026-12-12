@@ -19,6 +19,7 @@ struct RecordingView: View {
         NavigationStack {
             VStack(spacing: DS.Spacing.xl) {
                 Spacer(minLength: DS.Spacing.l)
+                SectorOneLogo(size: 64)
                 statusHeader
                 WaveformView(levels: recorder.levels, color: recorder.state == .paused ? DS.Palette.archived : DS.Palette.cyan)
                     .padding(.horizontal)

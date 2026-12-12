@@ -43,5 +43,26 @@ Couleurs et icônes SF Symbols par défaut dans `CategoryCatalog` ; modifiables 
 ## Principes
 Cartes sobres à bord fin, espacements généreux, hiérarchie claire, animations discrètes (respect de « Réduire les animations »), retours haptiques désactivables, cibles tactiles ≥ 44 pt, libellés VoiceOver sur toutes les icônes interactives. Inspiration : Things 3, Linear, Fantastical — sans reproduire d'interface existante.
 
+## Direction visuelle issue des images de référence (déc. 2026)
+Retenu :
+- **Logo « S »** en ruban bleu → argent → orange, onde vocale au centre, avion en sortie de virage (`SectorOneLogo`, vectoriel SwiftUI, jour/nuit). Utilisé dans la barre latérale (avec le mot-symbole SECTOR ONE), l'accueil iPhone, l'onboarding, le verrouillage et l'enregistrement.
+- **Bleu cockpit + orange balisage** : `brandOrange` / `brandGold` réservés à la marque, au micro, à la sélection et aux tuiles KPI « Priorités ». Les séries de graphiques restent en `chartSeries` (bleu) — l'ambre a échoué la bande de luminosité du validateur en mode nuit.
+- **Cartes vitrées** (`card()`) : matériau translucide, liseré dégradé, ombre douce, halo coloré optionnel (`glow:`). Repli opaque avec « Réduire la transparence ».
+- **Fond ciel** (`AppBackground`) : dégradé nuit/jour + halo d'horizon très léger.
+- **Bandeau piste balisée** (`RunwayHorizon`) dessiné, compact (90–150 pt), décoratif et masqué à VoiceOver.
+- **Tuiles KPI** (`KPITile`) Priorités / Tâches / Simulateur / Dossiers ; **grille de modules** iPhone (`ModuleTile`, 3 × 3, pastille de compteur).
+- **Épaulette 4 galons** (`Epaulette`) dans l'en-tête « Bonjour Captain ».
+- **Barre d'onglets iPhone sur mesure** (`SectorTabBar`) : 4 onglets + micro orange central surélevé. **Barre d'actions iPad/Mac** (`QuickActionBar`) : note, recherche, micro, tâche, dossier.
+- **Tableau de bord iPad en 3 colonnes** : activité par domaine, activité 7 jours | priorités, en attente, mémos | agenda du jour, échéances 30 jours, alertes et actions.
+
+Non retenu (et pourquoi) :
+- Météo, NOTAM / sNOTAM, « Médical CL1 », disponibilité simulateur en %, « Suivi des compétences », pourcentages « conforme » : aucune source de données fiable dans l'app, données médicales exclues (§18). Ne pas afficher de chiffres inventés.
+- Photos d'avions, tour de contrôle, cockpit : aucune image autorisée fournie ; remplacées par des éléments dessinés sobres pour ne pas réduire l'espace de travail (§5).
+- Anneaux (donuts) : remplacés par des barres horizontales classées et des jauges (lecture plus exacte).
+
+## Graphiques
+- Une seule série → une seule teinte (`chartSeries`), pas de légende ; barres à extrémités arrondies 4 pt ; libellés directs sobres ; sélection au toucher avec info-bulle (7 jours).
+- Couleurs validées avec `validate_palette.js` : #2563EB/#EA580C sur #FFFFFF (jour) et #3B82F6 sur #152338 (nuit) passent ; ambre #F59E0B en nuit échoue → non utilisé pour les données.
+
 ## À faire
-Icône d'application (1024 px) à fournir ; analyse des images de référence (non fournies dans cette session).
+Icône d'application 1024 px à partir du logo ; vérification visuelle sur appareil (modes jour/nuit, Dynamic Type, Réduire la transparence).

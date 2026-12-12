@@ -29,6 +29,12 @@ struct RootView: View {
         .sheet(isPresented: $appState.showNewTask) {
             NavigationStack { TaskEditorView(task: nil, presetCase: nil) }
         }
+        .sheet(isPresented: $appState.showNewCase) {
+            NavigationStack { CaseEditorView(trainingCase: nil, presetCategory: nil) }
+        }
+        .sheet(isPresented: $appState.showSearch) {
+            NavigationStack { SearchView() }
+        }
         .sheet(item: $appState.openEntity) { link in
             NavigationStack { EntityRouterView(link: link) }
         }
@@ -40,27 +46,23 @@ struct TabRootView: View {
 
     var body: some View {
         @Bindable var appState = appState
-        TabView(selection: Binding(
-            get: { appState.tab },
-            set: { newValue in
-                if newValue == .record { appState.startRecording() } else { appState.tab = newValue }
-            })) {
+        // Barre système masquée : barre sur mesure avec micro central surélevé (images de référence).
+        TabView(selection: $appState.tab) {
             NavigationStack { DashboardView() }
-                .tabItem { Label("Accueil", systemImage: "square.grid.2x2") }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(AppState.Tab.dashboard)
             NavigationStack { CasesListView(filter: .all) }
-                .tabItem { Label("Dossiers", systemImage: "folder") }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(AppState.Tab.cases)
-            Color.clear
-                .tabItem { Label("Mémo", systemImage: "mic.circle.fill") }
-                .tag(AppState.Tab.record)
-                .accessibilityLabel("Enregistrer un mémo vocal")
             NavigationStack { AgendaView() }
-                .tabItem { Label("Agenda", systemImage: "calendar") }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(AppState.Tab.agenda)
             NavigationStack { TasksView() }
-                .tabItem { Label("Tâches", systemImage: "checklist") }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(AppState.Tab.tasks)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            SectorTabBar(selection: $appState.tab) { appState.startRecording() }
         }
     }
 }
@@ -77,6 +79,10 @@ struct SidebarRootView: View {
         @Bindable var appState = appState
         NavigationSplitView {
             List(selection: $appState.sidebarSelection) {
+                SectorOneLogo(size: 84, showsWordmark: true)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, DS.Spacing.s)
+                    .listRowBackground(Color.clear)
                 Section {
                     Button {
                         appState.startRecording()
@@ -110,7 +116,9 @@ struct SidebarRootView: View {
                     Label("Paramètres", systemImage: "gearshape").tag(AppState.SidebarItem.settings)
                 }
             }
-            .navigationTitle("SECTOR ONE")
+            .scrollContentBackground(.hidden)
+            .background(AppBackground().ignoresSafeArea())
+            .navigationTitle("")
         } detail: {
             NavigationStack {
                 switch appState.sidebarSelection ?? .dashboard {

@@ -20,6 +20,19 @@ enum DS {
         static let textPrimary = Color.dynamic(light: 0x172033, dark: 0xF1F5F9)
         static let textSecondary = Color.dynamic(light: 0x64748B, dark: 0x94A3B8)
 
+        // Identité visuelle (images de référence) : bleu « cockpit » + orange « balisage ».
+        // L'orange est réservé à la marque, au micro et à la sélection — jamais aux séries de graphiques.
+        static let brandOrange = Color.dynamic(light: 0xEA580C, dark: 0xFB923C)
+        static let brandGold = Color.dynamic(light: 0xD97706, dark: 0xFBBF24)
+        static let glassStroke = Color.dynamic(light: 0xFFFFFF, dark: 0x3B5578)
+        static let chartSeries = Color.dynamic(light: 0x2563EB, dark: 0x3B82F6) // validé (contraste, bande de luminosité)
+        static let chartTrack = Color.dynamic(light: 0xE2E8F0, dark: 0x24364D)
+
+        /// Fond d'écran : ciel de nuit avec halo d'horizon (nuit), ciel clair (jour).
+        static let backgroundTop = Color.dynamic(light: 0xEAF1FB, dark: 0x060B14)
+        static let backgroundBottom = Color.dynamic(light: 0xF7F9FC, dark: 0x0C1A2E)
+        static let horizonGlow = Color.dynamic(light: 0xFDBA74, dark: 0xF97316)
+
         // Couleurs fonctionnelles (§5) — toujours accompagnées d'une icône ou d'un libellé.
         static let urgent = Color.dynamic(light: 0xDC2626, dark: 0xF87171)
         static let soon = Color.dynamic(light: 0xEA580C, dark: 0xFB923C)

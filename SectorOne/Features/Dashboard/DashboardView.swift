@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import Charts
 import SectorOneCore
 
 /// Tableau de bord (§7) : comprendre en un coup d'œil ce qu'il faut faire.
@@ -16,6 +17,9 @@ struct DashboardView: View {
     @Query(filter: #Predicate<TrainingCategory> { $0.parent == nil && $0.isActive }, sort: \TrainingCategory.sortOrder)
     private var categories: [TrainingCategory]
     @Query(sort: \NoteItem.updatedAt, order: .reverse) private var notes: [NoteItem]
+    @Query(sort: \ActivityLogEntry.timestamp, order: .reverse) private var activity: [ActivityLogEntry]
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var selectedDay: Date?
 
     @AppStorage("dash.showUpcoming") private var showUpcoming = true
     @AppStorage("dash.showWaiting") private var showWaiting = true
@@ -75,25 +79,54 @@ struct DashboardView: View {
         return parts.isEmpty ? "Rien d'urgent. Tout est sous contrôle." : parts.joined(separator: " · ")
     }
 
+    private var isRegular: Bool { sizeClass == .regular }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.xl) {
                 header
-                quickActions
-                metrics
-                prioritiesSection
-                if showUpcoming { upcomingSection }
-                if showWaiting && !waitingCases.isEmpty { waitingSection }
-                if !memosToProcess.isEmpty { memosSection }
-                if showCategories { categoriesSection }
-                if showRecent { recentSection }
+                kpiRow
+                if isRegular {
+                    HStack(alignment: .top, spacing: DS.Spacing.l) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xl) {
+                            domainSection
+                            last7DaysSection
+                            if showRecent { recentSection }
+                        }
+                        VStack(alignment: .leading, spacing: DS.Spacing.xl) {
+                            prioritiesSection
+                            if showWaiting && !waitingCases.isEmpty { waitingSection }
+                            if !memosToProcess.isEmpty { memosSection }
+                        }
+                        VStack(alignment: .leading, spacing: DS.Spacing.xl) {
+                            todaySection
+                            deadlinesSection
+                            alertsSection
+                        }
+                    }
+                    if showCategories { categoriesSection }
+                } else {
+                    moduleGrid
+                    summaryCard
+                    prioritiesSection
+                    alertsSection
+                    if showUpcoming { upcomingSection }
+                    if showWaiting && !waitingCases.isEmpty { waitingSection }
+                    if !memosToProcess.isEmpty { memosSection }
+                    domainSection
+                    last7DaysSection
+                    if showCategories { categoriesSection }
+                    if showRecent { recentSection }
+                }
             }
             .padding(DS.Spacing.l)
-            .frame(maxWidth: 1000)
+            .padding(.bottom, isRegular ? 96 : DS.Spacing.l)
+            .frame(maxWidth: 1240)
             .frame(maxWidth: .infinity)
         }
         .screenBackground()
-        .navigationTitle("Accueil")
+        .navigationTitle(isRegular ? "" : "Accueil")
+        .toolbar(isRegular ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -102,8 +135,8 @@ struct DashboardView: View {
                 } label: { Image(systemName: "ellipsis.circle") }
             }
         }
-        .sheet(isPresented: Binding(get: { appState.showSearch }, set: { appState.showSearch = $0 })) {
-            NavigationStack { SearchView() }
+        .overlay(alignment: .bottom) {
+            if isRegular { QuickActionBar().padding(.bottom, DS.Spacing.l) }
         }
         .sheet(isPresented: $showCustomize) {
             NavigationStack {
@@ -120,59 +153,331 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Sections
+    // MARK: - En-tête
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.s) {
-            Text(now.longFrench.capitalized)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(DS.Palette.textSecondary)
-            Text("Bonjour \(profile?.greetingName ?? "Captain")")
-                .font(DS.Typography.largeTitle)
-                .foregroundStyle(DS.Palette.textPrimary)
-            Text("\(profile?.fullName ?? "") · \(profile?.aircraftSector ?? "")")
-                .font(.footnote)
-                .foregroundStyle(DS.Palette.textSecondary)
-            HStack(alignment: .top, spacing: DS.Spacing.m) {
-                Image(systemName: "scope").foregroundStyle(DS.Palette.cyan)
-                Text(summaryText).font(.callout).foregroundStyle(DS.Palette.textPrimary)
-                Spacer(minLength: 0)
+    @ViewBuilder private var header: some View {
+        if isRegular {
+            HStack(spacing: DS.Spacing.l) {
+                greetingCard
+                RunwayHorizon(height: 120)
+                    .overlay(alignment: .topTrailing) {
+                        Button { showCustomize = true } label: { Image(systemName: "slider.horizontal.3").padding(10) }
+                            .foregroundStyle(.white).accessibilityLabel("Personnaliser le tableau de bord")
+                    }
             }
-            .card(padding: DS.Spacing.m)
-            .accessibilityLabel("Résumé : \(summaryText)")
+        } else {
+            VStack(spacing: DS.Spacing.m) {
+                ZStack(alignment: .top) {
+                    RunwayHorizon(height: 150)
+                    SectorOneLogo(size: 92).padding(.top, DS.Spacing.s)
+                }
+                todayCounters
+            }
         }
     }
 
-    private var quickActions: some View {
+    private var greetingCard: some View {
         HStack(spacing: DS.Spacing.m) {
-            MicButton(size: 64) { appState.startRecording() }
+            Epaulette()
             VStack(alignment: .leading, spacing: 2) {
-                Text("Nouveau mémo").font(.headline).foregroundStyle(DS.Palette.textPrimary)
-                Text("Parlez librement, plusieurs sujets possibles").font(.caption).foregroundStyle(DS.Palette.textSecondary)
+                Text("Bonjour \(profile?.greetingName ?? "Captain")")
+                    .font(DS.Typography.largeTitle).foregroundStyle(DS.Palette.textPrimary)
+                Text(profile?.jobTitle ?? "").font(.subheadline).foregroundStyle(DS.Palette.textSecondary)
+                Text(profile?.aircraftSector ?? "").font(.subheadline).foregroundStyle(DS.Palette.textSecondary)
+                Text(now.longFrench.capitalized).font(.caption).foregroundStyle(DS.Palette.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .card()
+        .frame(maxWidth: 460)
+    }
+
+    /// Carte « Aujourd'hui » des références iPhone : date + trois compteurs (icône + chiffre + libellé).
+    private var todayCounters: some View {
+        let doneToday = tasks.filter { $0.completedAt.map { Calendar.current.isDateInToday($0) } ?? false }.count
+        return HStack(spacing: DS.Spacing.m) {
+            Image(systemName: "calendar").font(.title2).foregroundStyle(DS.Palette.brandOrange)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Bonjour \(profile?.greetingName ?? "Captain")").font(.headline).foregroundStyle(DS.Palette.textPrimary)
+                Text(now.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year().locale(Locale(identifier: "fr_FR"))).capitalized)
+                    .font(.caption).foregroundStyle(DS.Palette.textSecondary)
             }
             Spacer()
-            Button { appState.showNewNote = true } label: { Image(systemName: "square.and.pencil").font(.title3) }
-                .buttonStyle(.bordered).accessibilityLabel("Nouvelle note écrite")
-            Button { appState.showNewTask = true } label: { Image(systemName: "checklist").font(.title3) }
-                .buttonStyle(.bordered).accessibilityLabel("Nouvelle tâche")
+            counter(overdueTasks.count + urgentCases.count, "exclamationmark.triangle.fill", "Urgent", DS.Palette.urgent)
+            counter(openTasks.filter { $0.status == .inProgress }.count + openCases.filter { $0.status == .inProgress }.count, "arrow.triangle.2.circlepath", "En cours", DS.Palette.cyan)
+            counter(doneToday, "checkmark", "Fait", DS.Palette.done)
+        }
+        .card(padding: DS.Spacing.m)
+    }
+
+    private func counter(_ value: Int, _ icon: String, _ label: String, _ color: Color) -> some View {
+        VStack(spacing: 1) {
+            Text("\(value)").font(.system(.title2, design: .rounded).weight(.bold)).foregroundStyle(color).monospacedDigit()
+            Label(label, systemImage: icon).labelStyle(.iconOnly).font(.caption2).foregroundStyle(color)
+        }
+        .frame(minWidth: 40)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label) : \(value)")
+    }
+
+    private var summaryCard: some View {
+        HStack(alignment: .top, spacing: DS.Spacing.m) {
+            Image(systemName: "scope").foregroundStyle(DS.Palette.cyan)
+            Text(summaryText).font(.callout).foregroundStyle(DS.Palette.textPrimary)
+            Spacer(minLength: 0)
+        }
+        .card(padding: DS.Spacing.m)
+        .accessibilityLabel("Résumé : \(summaryText)")
+    }
+
+    // MARK: - KPI
+
+    private var simulatorOpen: Int { openCases.filter { $0.category?.code == CategoryCode.simulator }.count }
+
+    private var kpiRow: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: isRegular ? 200 : 150), spacing: DS.Spacing.m)], spacing: DS.Spacing.m) {
+            NavigationLink { TasksView(initialFilter: .today) } label: {
+                KPITile(icon: "flag.fill", label: "Priorités", value: priorities.count, color: DS.Palette.brandOrange)
+            }
+            NavigationLink { TasksView(initialFilter: .all) } label: {
+                KPITile(icon: "checklist", label: "Tâches", value: openTasks.count, color: DS.Palette.accent)
+            }
+            NavigationLink { CasesListView(filter: .category(CategoryCode.simulator)) } label: {
+                KPITile(icon: "airplane", label: "Simulateur", value: simulatorOpen, color: DS.Palette.cyan)
+            }
+            NavigationLink { CasesListView(filter: .all) } label: {
+                KPITile(icon: "folder.fill", label: "Dossiers", value: openCases.count, color: DS.Palette.brandGold)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Grille de modules (iPhone)
+
+    private var moduleGrid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DS.Spacing.m), count: 3), spacing: DS.Spacing.m) {
+            NavigationLink { CasesListView(filter: .category(CategoryCode.simulator)) } label: {
+                ModuleTile(icon: "gauge.with.dots.needle.67percent", title: "Simulateur", color: DS.Palette.accent, badge: simulatorOpen)
+            }
+            NavigationLink { CasesListView(filter: .category(CategoryCode.lineChecks)) } label: {
+                ModuleTile(icon: "checkmark.seal", title: "Line Checks", color: DS.Palette.cyan, badge: count(CategoryCode.lineChecks))
+            }
+            NavigationLink { CasesListView(filter: .category(CategoryCode.groundCourses)) } label: {
+                ModuleTile(icon: "graduationcap", title: "Cours au sol", color: DS.Palette.brandGold, badge: count(CategoryCode.groundCourses))
+            }
+            NavigationLink { CasesListView(filter: .category(CategoryCode.evaluationFlights)) } label: {
+                ModuleTile(icon: "airplane.departure", title: "Vols d'éval.", color: DS.Palette.brandOrange, badge: count(CategoryCode.evaluationFlights))
+            }
+            NavigationLink { InboxView() } label: {
+                ModuleTile(icon: "tray.full", title: "À traiter", color: DS.Palette.training, badge: memosToProcess.count)
+            }
+            NavigationLink { NotesListView() } label: {
+                ModuleTile(icon: "note.text", title: "Notes", color: DS.Palette.accent)
+            }
+            NavigationLink { RemindersView() } label: {
+                ModuleTile(icon: "bell", title: "Relances", color: DS.Palette.waiting, badge: waitingCases.count)
+            }
+            NavigationLink { SearchView() } label: {
+                ModuleTile(icon: "magnifyingglass", title: "Recherche", color: DS.Palette.cyan)
+            }
+            NavigationLink { SettingsView() } label: {
+                ModuleTile(icon: "gearshape", title: "Paramètres", color: DS.Palette.textSecondary)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func count(_ code: String) -> Int { openCases.filter { $0.category?.code == code }.count }
+
+    // MARK: - Graphiques (données réelles uniquement)
+
+    private struct DomainCount: Identifiable { let id: String; let name: String; let value: Int }
+
+    /// Dossiers actifs par domaine : barres horizontales classées, une seule teinte (partie d'un tout).
+    private var domainCounts: [DomainCount] {
+        categories.map { DomainCount(id: $0.code, name: $0.name, value: $0.openCases.count) }
+            .filter { $0.value > 0 }
+            .sorted { $0.value > $1.value }
+    }
+
+    private var domainSection: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.m) {
+            SectionHeader("Activité par domaine", icon: "chart.bar.xaxis")
+            if domainCounts.isEmpty {
+                Text("Aucun dossier actif.").font(.subheadline).foregroundStyle(DS.Palette.textSecondary)
+            } else {
+                Chart(domainCounts) { d in
+                    BarMark(x: .value("Dossiers actifs", d.value), y: .value("Domaine", d.name), height: .fixed(14))
+                        .foregroundStyle(DS.Palette.chartSeries)
+                        .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: 4, topTrailingRadius: 4))
+                        .annotation(position: .trailing) {
+                            Text("\(d.value)").font(.caption.weight(.semibold)).foregroundStyle(DS.Palette.textPrimary).monospacedDigit()
+                        }
+                }
+                .chartXAxis(.hidden)
+                .chartYAxis {
+                    AxisMarks { _ in AxisValueLabel().foregroundStyle(DS.Palette.textSecondary) }
+                }
+                .frame(height: CGFloat(domainCounts.count) * 30 + 10)
+                .accessibilityLabel("Dossiers actifs par domaine")
+            }
         }
         .card()
     }
 
-    private var metrics: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: DS.Spacing.m)], spacing: DS.Spacing.m) {
-            NavigationLink { TasksView(initialFilter: .overdue) } label: {
-                StatTile(value: "\(overdueTasks.count)", label: "Tâches en retard", icon: "clock.badge.exclamationmark", color: DS.Palette.urgent)
+    private struct DayCount: Identifiable { let id: Date; let value: Int }
+
+    /// Actions enregistrées (journal d'activité) sur les 7 derniers jours — une seule série.
+    private var last7Days: [DayCount] {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        return (0..<7).reversed().map { offset in
+            let day = cal.date(byAdding: .day, value: -offset, to: today)!
+            return DayCount(id: day, value: activity.filter { cal.isDate($0.timestamp, inSameDayAs: day) }.count)
+        }
+    }
+
+    private var last7DaysSection: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.m) {
+            SectionHeader("Activité des 7 derniers jours", icon: "chart.bar")
+            Chart(last7Days) { d in
+                BarMark(x: .value("Jour", d.id, unit: .day), y: .value("Actions", d.value), width: .ratio(0.55))
+                    .foregroundStyle(DS.Palette.chartSeries.opacity(selectedDay == nil || Calendar.current.isDate(d.id, inSameDayAs: selectedDay!) ? 1 : 0.35))
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
+                if let sel = selectedDay, let hit = last7Days.first(where: { Calendar.current.isDate($0.id, inSameDayAs: sel) }) {
+                    RuleMark(x: .value("Jour", hit.id, unit: .day))
+                        .foregroundStyle(DS.Palette.border)
+                        .annotation(position: .top, overflowResolution: .init(x: .fit, y: .disabled)) {
+                            Text("\(hit.id.formatted(.dateTime.weekday(.wide).day().locale(Locale(identifier: "fr_FR")))) : \(hit.value) action(s)")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(DS.Palette.textPrimary)
+                                .padding(6)
+                                .background(DS.Palette.cardElevated, in: RoundedRectangle(cornerRadius: 6))
+                        }
+                }
             }
-            NavigationLink { TasksView(initialFilter: .today) } label: {
-                StatTile(value: "\(todayTasks.count)", label: "Tâches du jour", icon: "sun.max", color: DS.Palette.soon)
+            .chartXSelection(value: $selectedDay)
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .day)) { _ in
+                    AxisValueLabel(format: .dateTime.weekday(.abbreviated).locale(Locale(identifier: "fr_FR")), centered: true)
+                        .foregroundStyle(DS.Palette.textSecondary)
+                }
             }
-            NavigationLink { CasesListView(filter: .waiting) } label: {
-                StatTile(value: "\(waitingCases.count)", label: "En attente de réponse", icon: "hourglass", color: DS.Palette.waiting)
+            .chartYAxis {
+                AxisMarks(position: .leading) { _ in
+                    AxisGridLine().foregroundStyle(DS.Palette.border.opacity(0.5))
+                    AxisValueLabel().foregroundStyle(DS.Palette.textSecondary)
+                }
             }
-            NavigationLink { CasesListView(filter: .all) } label: {
-                StatTile(value: "\(openCases.count)", label: "Dossiers actifs", icon: "folder", color: DS.Palette.accent)
+            .frame(height: 160)
+            .accessibilityLabel("Actions enregistrées par jour sur les 7 derniers jours")
+            Text("Créations, mises à jour et changements de statut enregistrés dans l'application.")
+                .font(.caption2).foregroundStyle(DS.Palette.textSecondary)
+        }
+        .card()
+    }
+
+    // MARK: - Colonne droite (iPad)
+
+    private var todaySection: some View {
+        let cal = Calendar.current
+        let todayEvents = events.filter { !$0.isCancelled && cal.isDateInToday($0.startDate) }
+        return VStack(alignment: .leading, spacing: DS.Spacing.s) {
+            SectionHeader("Agenda du jour", icon: "calendar")
+            if todayEvents.isEmpty && todayTasks.isEmpty {
+                Text("Rien de prévu aujourd'hui.").font(.subheadline).foregroundStyle(DS.Palette.textSecondary)
             }
+            ForEach(todayEvents) { e in EventRow(event: e, conflict: false) }
+            ForEach(todayTasks.prefix(4)) { t in TaskRow(task: t) }
+        }
+        .card()
+    }
+
+    private struct DeadlineCount: Identifiable { let id: String; let name: String; let icon: String; let value: Int }
+
+    /// Échéances à 30 jours par domaine : liste de jauges (nom, barre, chiffre).
+    private var deadlineCounts: [DeadlineCount] {
+        let horizon = now.addingTimeInterval(OverdueCalculator.Horizon.next30d.interval)
+        func inWindow(_ d: Date?) -> Bool { d.map { $0 >= now && $0 <= horizon } ?? false }
+        return categories.compactMap { c in
+            let n = openTasks.filter { $0.effectiveCategory?.code == c.code && inWindow($0.dueDate) }.count
+                + events.filter { !$0.isCancelled && $0.category?.code == c.code && inWindow($0.startDate) }.count
+            return n > 0 ? DeadlineCount(id: c.code, name: c.name, icon: c.icon, value: n) : nil
+        }
+        .sorted { $0.value > $1.value }
+    }
+
+    private var deadlinesSection: some View {
+        let maxValue = max(deadlineCounts.map(\.value).max() ?? 1, 1)
+        return VStack(alignment: .leading, spacing: DS.Spacing.m) {
+            SectionHeader("Échéances (30 jours)", icon: "calendar.badge.clock")
+            if deadlineCounts.isEmpty {
+                Text("Aucune échéance dans les 30 jours.").font(.subheadline).foregroundStyle(DS.Palette.textSecondary)
+            }
+            ForEach(deadlineCounts) { d in
+                HStack(spacing: DS.Spacing.s) {
+                    Image(systemName: d.icon).foregroundStyle(DS.Palette.textSecondary).frame(width: 20)
+                    Text(d.name).font(.subheadline).foregroundStyle(DS.Palette.textPrimary).lineLimit(1)
+                    Spacer(minLength: DS.Spacing.s)
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(DS.Palette.chartTrack)
+                            Capsule().fill(DS.Palette.chartSeries).frame(width: geo.size.width * CGFloat(d.value) / CGFloat(maxValue))
+                        }
+                    }
+                    .frame(width: 80, height: 6)
+                    Text("\(d.value)").font(.subheadline.weight(.semibold)).monospacedDigit().frame(minWidth: 20, alignment: .trailing)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(d.name) : \(d.value) échéance(s)")
+            }
+        }
+        .card()
+    }
+
+    /// Alertes et actions : uniquement des faits enregistrés (retards, validations, relances).
+    private var alertsSection: some View {
+        let toValidate = memos.filter { $0.processingStatus == .awaitingValidation }.count
+        let overdueCases = openCases.filter(\.isOverdue).count
+        let toReschedule = openCases.filter { $0.status == .toReschedule }.count
+        return VStack(alignment: .leading, spacing: DS.Spacing.s) {
+            SectionHeader("Alertes et actions", icon: "exclamationmark.triangle")
+            if overdueTasks.isEmpty && toValidate == 0 && overdueCases == 0 && toReschedule == 0 && waitingCases.isEmpty {
+                Label("Aucune alerte", systemImage: "checkmark.circle").font(.subheadline).foregroundStyle(DS.Palette.done)
+            }
+            if !overdueTasks.isEmpty {
+                alertRow("clock.badge.exclamationmark", "Tâches en retard", overdueTasks.count, DS.Palette.urgent) { TasksView(initialFilter: .overdue) }
+            }
+            if overdueCases > 0 {
+                alertRow("folder.badge.minus", "Dossiers en retard", overdueCases, DS.Palette.urgent) { CasesListView(filter: .overdue) }
+            }
+            if toReschedule > 0 {
+                alertRow("calendar.badge.exclamationmark", "À reprogrammer", toReschedule, DS.Palette.soon) { CasesListView(filter: .all) }
+            }
+            if toValidate > 0 {
+                alertRow("checkmark.rectangle.stack", "Analyses à valider", toValidate, DS.Palette.training) { InboxView() }
+            }
+            if !waitingCases.isEmpty {
+                alertRow("hourglass", "En attente de réponse", waitingCases.count, DS.Palette.waiting) { CasesListView(filter: .waiting) }
+            }
+        }
+        .card()
+    }
+
+    private func alertRow<D: View>(_ icon: String, _ title: String, _ value: Int, _ color: Color, @ViewBuilder destination: @escaping () -> D) -> some View {
+        NavigationLink {
+            destination()
+        } label: {
+            HStack {
+                Image(systemName: icon).foregroundStyle(color).frame(width: 22)
+                Text(title).font(.subheadline).foregroundStyle(DS.Palette.textPrimary)
+                Spacer()
+                Text("\(value)").font(.caption.weight(.bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 8).padding(.vertical, 2).background(color, in: Capsule())
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(DS.Palette.textSecondary)
+            }
+            .padding(DS.Spacing.s)
+            .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: DS.Radius.m))
         }
         .buttonStyle(.plain)
     }

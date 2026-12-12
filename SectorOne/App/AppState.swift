@@ -22,6 +22,7 @@ final class AppState {
     var showRecorder = false
     var showNewNote = false
     var showNewTask = false
+    var showNewCase = false
     var showSearch = false
     var openEntity: EntityLink?
 
