@@ -66,6 +66,7 @@ struct TaskRow: View {
     }
 }
 
+@MainActor
 enum TaskActions {
     /// Tâche récurrente : à l'achèvement, l'occurrence suivante est créée.
     static func spawnNextOccurrenceIfRecurring(_ task: TaskItem, context: ModelContext) {
@@ -259,8 +260,7 @@ struct TasksView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        // Clavier : Suppr archive la sélection ; ⌘↩ termine la sélection.
-        .onDeleteCommand { bulk { $0.isArchived = true } }
+        // Clavier : ⌘↩ termine la sélection.
         .safeAreaInset(edge: .bottom) {
             if !selection.isEmpty {
                 HStack {

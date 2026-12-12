@@ -104,8 +104,8 @@ public enum QTSyllabus {
     public static let source = "OMD Partie D, Éd. 04 Rév. 00, chapitre 17"
 
     public static let steps: [Step] =
-        (1...5).map { Step(id: "FBS\($0)", title: "FBS \($0)", kind: .fbs, lesson: $0) }
-        + (1...10).map { Step(id: "FFS\($0)", title: "FFS \($0)", kind: .ffs, lesson: $0) }
+        (1...5).map { (n: Int) in Step(id: "FBS\(n)", title: "FBS \(n)", kind: .fbs, lesson: n) }
+        + (1...10).map { (n: Int) in Step(id: "FFS\(n)", title: "FFS \(n)", kind: .ffs, lesson: n) }
         + [Step(id: "SKT", title: "Skill Test simulateur", kind: .skillTest, lesson: nil),
            Step(id: "ZFTT", title: "ZFTT", kind: .zftt, lesson: nil),
            Step(id: "LVO", title: "LVO / RNAV", kind: .lvoRnav, lesson: nil)]

@@ -355,10 +355,10 @@ struct DashboardView: View {
 
     private var moduleGrid: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DS.Spacing.m), count: 3), spacing: DS.Spacing.m) {
-            NavigationLink { CasesListView(filter: .category(CategoryCode.simulator)) } label: {
+            NavigationLink { SimulatorView() } label: {
                 ModuleTile(icon: "gauge.with.dots.needle.67percent", title: "Simulateur", color: DS.Palette.accent, badge: simulatorOpen)
             }
-            NavigationLink { CasesListView(filter: .category(CategoryCode.lineChecks)) } label: {
+            NavigationLink { LineChecksView() } label: {
                 ModuleTile(icon: "checkmark.seal", title: "Line Checks", color: DS.Palette.cyan, badge: count(CategoryCode.lineChecks))
             }
             NavigationLink { CasesListView(filter: .category(CategoryCode.groundCourses)) } label: {

@@ -526,7 +526,7 @@ public struct RuleBasedAnalyzer: Sendable {
         }
         // Heure attenante (« demain à 10 heures »)
         let after = folded.substring(from: start + length)
-        if let regex = try? NSRegularExpression(pattern: "^\\s*a\\s+(\\d{1,2}\\s?(h|heures?)(\\s?\\d{2})?|midi)"),
+        if let regex = try? NSRegularExpression(pattern: "^\\s*a\\s+(\\d{1,2}\\s?(heures?|h)(\\s?\\d{2})?\\b|midi\\b)"),
            let m = regex.firstMatch(in: after, range: NSRange(location: 0, length: (after as NSString).length)) {
             length += m.range.length
         }
