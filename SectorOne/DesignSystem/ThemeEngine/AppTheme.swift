@@ -68,6 +68,15 @@ enum IconRendering { case outlineGlow, gilded3D, hudFramed, glassHierarchical }
 enum AmbientAnimation { case runwayLights, warmShimmer, radarSweep, floatingLayers }
 enum PhoneHeaderStyle { case runwayHero, cinematicBadges, hudRadar, glassBanner }
 enum SidebarSelectionStyle { case glowPill, goldPill, bracket, glassPill }
+/// Navigation iPhone : barre inférieure ou rail vertical (référence Holographic HUD).
+enum PhoneNavigationStyle { case bottomBar, sideRail }
+/// Disposition Bento par défaut propre au skin.
+enum BentoPreset { case runway, cinema, cockpit, gallery }
+enum TextureBlend { case overlay, softLight, screen, multiply
+    var mode: BlendMode {
+        switch self { case .overlay: return .overlay; case .softLight: return .softLight; case .screen: return .screen; case .multiply: return .multiply }
+    }
+}
 
 struct ThemeEffects {
     var cardStyle: CardStyle
@@ -91,6 +100,10 @@ struct ThemeAssets {
     var showsRunway: Bool
     var showsRadar: Bool
     var showsTechGrid: Bool
+    /// Texture (ressource séparée, raccordable) posée en mosaïque sur le fond.
+    var textureName: String
+    var textureOpacity: Double
+    var textureBlend: TextureBlend
 }
 
 struct ThemeLayout {
@@ -99,6 +112,8 @@ struct ThemeLayout {
     var bentoSpacing: CGFloat
     var phoneModuleColumns: Int
     var kpiStyleCompact: Bool
+    var phoneNavigation: PhoneNavigationStyle
+    var bentoPreset: BentoPreset
 }
 
 struct AppTheme: Identifiable {

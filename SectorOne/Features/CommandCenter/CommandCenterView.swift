@@ -12,6 +12,8 @@ struct CommandCenterView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showContext = true
     @State private var didInitContext = false
+    /// Part de largeur du module principal quand deux modules sont affichés côte à côte.
+    @AppStorage("commandCenter.splitFraction") private var splitFraction = 0.58
 
     var body: some View {
         @Bindable var appState = appState
@@ -21,9 +23,7 @@ struct CommandCenterView: View {
                 CommandSidebar(selection: $appState.sidebarSelection)
                     .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 300)
             } detail: {
-                NavigationStack {
-                    destination(appState.sidebarSelection ?? .module(.home), layoutClass: layoutClass)
-                }
+                splitDetail(layoutClass: layoutClass)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     QuickActionBar().padding(.bottom, DS.Spacing.s)
                 }
@@ -45,6 +45,33 @@ struct CommandCenterView: View {
                 guard !didInitContext else { return }
                 didInitContext = true
                 showContext = layoutClass.showsContextPanelByDefault
+            }
+        }
+    }
+
+    /// Module principal, et éventuellement un second module à côté (poignée de redimensionnement).
+    @ViewBuilder
+    private func splitDetail(layoutClass: AdaptiveLayoutClass) -> some View {
+        GeometryReader { geo in
+            HStack(spacing: 0) {
+                NavigationStack {
+                    destination(appState.sidebarSelection ?? .module(.home), layoutClass: appState.secondaryModule == nil ? layoutClass : .padPortrait)
+                }
+                .frame(width: appState.secondaryModule == nil ? geo.size.width : geo.size.width * splitFraction)
+                if let second = appState.secondaryModule {
+                    SplitHandle(fraction: $splitFraction, totalWidth: geo.size.width)
+                    NavigationStack {
+                        ModuleRouter(module: second, layoutClass: .padPortrait)
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button("Fermer", systemImage: "xmark") { withAnimation { appState.secondaryModule = nil } }
+                                        .accessibilityLabel("Fermer le second module")
+                                }
+                            }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .transition(.move(edge: .trailing))
+                }
             }
         }
     }
@@ -95,10 +122,50 @@ struct ModuleRouter: View {
     }
 }
 
+/// Poignée verticale pour redimensionner l'écran partagé (glisser, ou flèches au clavier via VoiceOver).
+struct SplitHandle: View {
+    @Binding var fraction: Double
+    let totalWidth: CGFloat
+    @State private var startFraction: Double?
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(DS.Palette.border).frame(width: 1)
+            Capsule().fill(DS.Palette.textSecondary.opacity(0.6)).frame(width: 5, height: 44)
+        }
+        .frame(width: 14)
+        .contentShape(Rectangle())
+        .pointerHover()
+        .gesture(
+            DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                .onChanged { value in
+                    guard totalWidth > 0 else { return }
+                    let start = startFraction ?? fraction
+                    startFraction = start
+                    fraction = min(0.75, max(0.3, start + Double(value.translation.width / totalWidth)))
+                }
+                .onEnded { _ in startFraction = nil }
+        )
+        .accessibilityElement()
+        .accessibilityLabel("Séparateur de l'écran partagé")
+        .accessibilityValue("\(Int(fraction * 100)) %")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: fraction = min(0.75, fraction + 0.05)
+            case .decrement: fraction = max(0.3, fraction - 0.05)
+            @unknown default: break
+            }
+        }
+    }
+}
+
 // MARK: - Navigation latérale
 
 struct CommandSidebar: View {
     @Binding var selection: AppState.SidebarItem?
+    @Environment(AppState.self) private var appState
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Query private var memos: [Memo]
     @Query(sort: \TrainingCase.updatedAt) private var cases: [TrainingCase]
 
@@ -158,6 +225,12 @@ struct CommandSidebar: View {
         .padding(.vertical, 4)
         .listRowBackground(SidebarSelectionBackground(selected: selected).padding(.horizontal, 6))
         .tag(item)
+        .contextMenu {
+            Button("Ouvrir à côté", systemImage: "rectangle.split.2x1") { withAnimation { appState.secondaryModule = m } }
+            if supportsMultipleWindows {
+                Button("Ouvrir dans une nouvelle fenêtre", systemImage: "macwindow.badge.plus") { openWindow(value: m) }
+            }
+        }
         .accessibilityLabel(m.title)
     }
 }
@@ -205,41 +278,78 @@ enum DashboardWidget: String, CaseIterable, Codable, Identifiable {
     }
 }
 
+/// Hauteur d'une carte : compacte, normale ou haute.
+enum WidgetHeight: Int, Codable, CaseIterable {
+    case compact = 1, regular = 2, tall = 3
+    var label: String {
+        switch self { case .compact: return "Compacte"; case .regular: return "Normale"; case .tall: return "Haute" }
+    }
+    /// Hauteur minimale de la carte (la rangée prend la plus haute de ses cartes).
+    var minHeight: CGFloat {
+        switch self { case .compact: return 0; case .regular: return 240; case .tall: return 420 }
+    }
+}
+
 struct WidgetConfig: Codable, Identifiable, Equatable {
     var kind: DashboardWidget
     var span: Int
     var visible: Bool
+    var height: WidgetHeight = .regular
     var id: String { kind.rawValue }
 
-    static let defaults: [WidgetConfig] = [
-        .init(kind: .kpis, span: 4, visible: true),
-        .init(kind: .priorities, span: 2, visible: true),
-        .init(kind: .activeCases, span: 2, visible: true),
-        .init(kind: .simulatorNext, span: 1, visible: true),
-        .init(kind: .lineChecks, span: 1, visible: true),
-        .init(kind: .evaluationProgress, span: 2, visible: true),
-        .init(kind: .domainChart, span: 2, visible: true),
-        .init(kind: .last7Days, span: 2, visible: true),
-        .init(kind: .deadlines, span: 2, visible: true),
-        .init(kind: .recentActivity, span: 2, visible: true),
-        .init(kind: .memosInbox, span: 2, visible: true)
-    ]
+    init(_ kind: DashboardWidget, _ span: Int, _ height: WidgetHeight = .regular, visible: Bool = true) {
+        self.kind = kind
+        self.span = span
+        self.height = height
+        self.visible = visible
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(DashboardWidget.self, forKey: .kind)
+        span = try c.decode(Int.self, forKey: .span)
+        visible = try c.decode(Bool.self, forKey: .visible)
+        height = try c.decodeIfPresent(WidgetHeight.self, forKey: .height) ?? .regular
+    }
+
+    /// Disposition initiale propre à chaque skin (même contenu, composition différente).
+    static func defaults(for preset: BentoPreset) -> [WidgetConfig] {
+        switch preset {
+        case .runway: // Neon Aviation : indicateurs en bandeau, priorités et dossiers en vis-à-vis
+            return [.init(.kpis, 4, .compact), .init(.priorities, 2), .init(.activeCases, 2), .init(.simulatorNext, 1),
+                    .init(.lineChecks, 1), .init(.evaluationProgress, 2), .init(.domainChart, 2), .init(.last7Days, 2),
+                    .init(.deadlines, 2), .init(.recentActivity, 2), .init(.memosInbox, 2)]
+        case .cinema: // Obsidian Gold : grandes cartes, priorités en vedette, rythme ample
+            return [.init(.kpis, 4, .compact), .init(.priorities, 3, .tall), .init(.deadlines, 1, .tall), .init(.activeCases, 2),
+                    .init(.evaluationProgress, 2), .init(.domainChart, 2), .init(.last7Days, 2), .init(.simulatorNext, 2),
+                    .init(.lineChecks, 2), .init(.memosInbox, 2), .init(.recentActivity, 2)]
+        case .cockpit: // Holographic HUD : instruments denses, petites cartes nombreuses
+            return [.init(.kpis, 4, .compact), .init(.simulatorNext, 1), .init(.lineChecks, 1), .init(.evaluationProgress, 1),
+                    .init(.memosInbox, 1), .init(.priorities, 2, .tall), .init(.last7Days, 2), .init(.domainChart, 2),
+                    .init(.activeCases, 2), .init(.deadlines, 2), .init(.recentActivity, 2, .compact)]
+        case .gallery: // Titanium Glass : composition aérée, graphiques mis en avant
+            return [.init(.kpis, 4, .compact), .init(.last7Days, 2, .tall), .init(.priorities, 2, .tall), .init(.activeCases, 2),
+                    .init(.deadlines, 2), .init(.domainChart, 2), .init(.evaluationProgress, 2), .init(.simulatorNext, 2),
+                    .init(.lineChecks, 2), .init(.recentActivity, 2), .init(.memosInbox, 2)]
+        }
+    }
 }
 
-/// Configuration persistée (propre à l'appareil). Les widgets ajoutés dans une version
+/// Configuration persistée PAR SKIN et par appareil. Les widgets ajoutés dans une version
 /// ultérieure sont ajoutés automatiquement à la fin.
 enum WidgetStore {
-    static let key = "commandCenter.widgets.v1"
+    static func key(_ skin: SkinID) -> String { "commandCenter.widgets.v2.\(skin.rawValue)" }
 
-    static func load() -> [WidgetConfig] {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              var list = try? JSONDecoder().decode([WidgetConfig].self, from: data) else { return WidgetConfig.defaults }
-        for d in WidgetConfig.defaults where !list.contains(where: { $0.kind == d.kind }) { list.append(d) }
+    static func load(skin: SkinID) -> [WidgetConfig] {
+        let defaults = WidgetConfig.defaults(for: SkinCatalog.theme(skin).layout.bentoPreset)
+        guard let data = UserDefaults.standard.data(forKey: key(skin)),
+              var list = try? JSONDecoder().decode([WidgetConfig].self, from: data) else { return defaults }
+        for d in defaults where !list.contains(where: { $0.kind == d.kind }) { list.append(d) }
         return list
     }
 
-    static func save(_ list: [WidgetConfig]) {
-        if let data = try? JSONEncoder().encode(list) { UserDefaults.standard.set(data, forKey: key) }
+    static func save(_ list: [WidgetConfig], skin: SkinID) {
+        if let data = try? JSONEncoder().encode(list) { UserDefaults.standard.set(data, forKey: key(skin)) }
     }
 }
 
@@ -257,7 +367,8 @@ struct CommandCenterDashboard: View {
     @Query(filter: #Predicate<TrainingCategory> { $0.parent == nil && $0.isActive }, sort: \TrainingCategory.sortOrder)
     private var categories: [TrainingCategory]
 
-    @State private var widgets: [WidgetConfig] = WidgetStore.load()
+    @State private var widgets: [WidgetConfig] = WidgetStore.load(skin: ThemeManager.shared.theme.id)
+    @State private var loadedSkin: SkinID = ThemeManager.shared.theme.id
     @State private var showEditor = false
     @State private var selectedDay: Date?
 
@@ -282,7 +393,9 @@ struct CommandCenterDashboard: View {
                 BentoLayout(columns: columns, spacing: ThemeManager.shared.theme.layout.bentoSpacing) {
                     ForEach(widgets.filter(\.visible)) { config in
                         widget(config.kind)
+                            .frame(minHeight: config.height.minHeight)
                             .bentoSpan(min(config.span, columns))
+                            .pointerHover()
                             .draggable(config.kind.rawValue) {
                                 Label(config.kind.title, systemImage: config.kind.symbol).padding(8).background(.regularMaterial, in: Capsule())
                             }
@@ -300,9 +413,14 @@ struct CommandCenterDashboard: View {
         .screenBackground()
         .navigationTitle("")
         .sheet(isPresented: $showEditor) {
-            NavigationStack { WidgetEditor(widgets: $widgets, maxSpan: 4) }
+            NavigationStack { WidgetEditor(widgets: $widgets, maxSpan: 4, skin: loadedSkin) }
         }
-        .onChange(of: widgets) { _, new in WidgetStore.save(new) }
+        .onChange(of: widgets) { _, new in WidgetStore.save(new, skin: loadedSkin) }
+        .onChange(of: ThemeManager.shared.theme.id) { _, skin in
+            // Chaque skin a sa propre disposition (initiale ou personnalisée).
+            loadedSkin = skin
+            widgets = WidgetStore.load(skin: skin)
+        }
     }
 
     private func move(_ moved: DashboardWidget, before target: DashboardWidget) {
@@ -329,7 +447,9 @@ struct CommandCenterDashboard: View {
             Menu {
                 Button("Personnaliser le tableau de bord", systemImage: "square.grid.3x2") { showEditor = true }
                 Button("Studio d'apparence", systemImage: "paintpalette") { appState.showAppearanceStudio = true }
-                Button("Restaurer la disposition initiale", systemImage: "arrow.counterclockwise") { widgets = WidgetConfig.defaults }
+                Button("Restaurer la disposition initiale", systemImage: "arrow.counterclockwise") {
+                    widgets = WidgetConfig.defaults(for: ThemeManager.shared.theme.layout.bentoPreset)
+                }
             } label: {
                 Label("Disposition", systemImage: "slider.horizontal.3").labelStyle(.iconOnly).font(.title3).padding(10)
             }
@@ -556,6 +676,7 @@ struct CommandCenterDashboard: View {
 struct WidgetEditor: View {
     @Binding var widgets: [WidgetConfig]
     let maxSpan: Int
+    let skin: SkinID
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -568,15 +689,22 @@ struct WidgetEditor: View {
                             ForEach(1...maxSpan, id: \.self) { Text("\($0) col.").tag($0) }
                         }
                         .labelsHidden()
-                        .frame(width: 100)
+                        .frame(width: 90)
+                        Picker("Hauteur", selection: $w.height) {
+                            ForEach(WidgetHeight.allCases, id: \.self) { Text($0.label).tag($0) }
+                        }
+                        .labelsHidden()
+                        .frame(width: 110)
                     }
                 }
                 .onMove { widgets.move(fromOffsets: $0, toOffset: $1) }
             } footer: {
-                Text("Glissez pour réordonner (ou faites glisser les cartes directement sur le tableau de bord). La largeur s'adapte au nombre de colonnes disponibles.")
+                Text("Glissez pour réordonner (ou faites glisser les cartes directement sur le tableau de bord). Largeur et hauteur par carte ; la largeur s'adapte aux colonnes disponibles. Disposition enregistrée pour le skin « \(SkinCatalog.theme(skin).name) ».")
             }
             Section {
-                Button("Restaurer la configuration initiale", role: .destructive) { widgets = WidgetConfig.defaults }
+                Button("Restaurer la configuration initiale", role: .destructive) {
+                    widgets = WidgetConfig.defaults(for: SkinCatalog.theme(skin).layout.bentoPreset)
+                }
             }
         }
         .environment(\.editMode, .constant(.active))

@@ -22,6 +22,17 @@ Toutes les vues lisent `DS.Palette` / `DS.Typography`, qui lisent `ThemeManager.
 | Holographic HUD | fines, coins en équerre, lignes de balayage | grille technique + radar balayé | encadrées HUD | graduations | logo dans un radar | monospace |
 | Titanium Glass | verre dépoli, reflet haut | calques flous en mouvement lent | hiérarchiques sur verre | anneau de verre | cloche · logo · profil + bannière | standard |
 
+Compléments par skin :
+
+| Skin | Texture (ressource séparée, mosaïque) | Navigation iPhone | Disposition Bento initiale |
+|---|---|---|---|
+| Neon Aviation | `TextureGrain` (grain fin, superposition) | barre inférieure + micro central | « piste » : priorités et dossiers en vis-à-vis |
+| Obsidian Gold | `TextureBrushedGold` (or brossé) | barre inférieure + micro central | « cinéma » : grandes cartes, priorités hautes en vedette |
+| Holographic HUD | `TextureHUDGrid` (trame technique) | **rail vertical à gauche** + micro flottant | « cockpit » : petits instruments nombreux |
+| Titanium Glass | `TextureTitanium` (titane brossé) | barre inférieure + micro central | « galerie » : graphiques et priorités hautes |
+
+La disposition personnalisée est enregistrée **par skin** : revenir à un skin retrouve sa disposition.
+
 Invariants : **logo identique** (image fournie, sans inscription ; seul son halo change) ; **micro à cœur orange** dans tous les skins ; **couleurs de statut communes** (rouge, orange, jaune, bleu, vert, violet, gris + icône/libellé) ; séries de graphiques validées par skin (bleu, jamais l'orange de marque).
 
 Accessibilité / énergie : animations via `TimelineView` à 6–15 im/s, mises en pause si « Animations » est désactivé ou si « Réduire les animations » est actif ; « Réduire la transparence » → cartes opaques ; intensité 0 % → aucun halo.

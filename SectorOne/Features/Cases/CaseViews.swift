@@ -42,6 +42,7 @@ struct CaseRow: View {
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
+        .pointerHover()
         .accessibilityElement(children: .combine)
     }
 }

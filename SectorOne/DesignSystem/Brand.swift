@@ -43,6 +43,7 @@ struct KPITile: View {
             Spacer(minLength: 0)
         }
         .card(padding: DS.Spacing.m, glow: color)
+        .pointerHover(true)
         .accessibilityElement(children: .combine)
     }
 }
@@ -71,6 +72,7 @@ struct ModuleTile: View {
                     .offset(x: -6, y: 6)
             }
         }
+        .pointerHover(true)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(badge > 0 ? "\(title), \(badge)" : title)
     }
@@ -162,20 +164,73 @@ struct SectorTabBar: View {
     }
 }
 
+/// Rail de navigation vertical (skin Holographic HUD sur iPhone, d'après la référence).
+struct SectorSideRail: View {
+    @Binding var selection: AppState.Tab
+    let onMic: () -> Void
+    let onMore: () -> Void
+
+    var body: some View {
+        VStack(spacing: DS.Spacing.l) {
+            item(.dashboard, "house", "Accueil")
+            Button(action: { Haptics.tap(); onMic() }) {
+                Image(systemName: "mic").font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(DS.Palette.brandOrange)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Nouveau mémo vocal")
+            item(.cases, "folder", "Dossiers")
+            item(.agenda, "calendar", "Agenda")
+            item(.tasks, "checklist", "Tâches")
+            Button(action: onMore) {
+                Image(systemName: "square.grid.2x2").font(.system(size: 19)).foregroundStyle(DS.Palette.cyan)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Tous les modules")
+            Spacer()
+        }
+        .padding(.vertical, DS.Spacing.l)
+        .frame(width: 58)
+        .background(.ultraThinMaterial)
+        .overlay(alignment: .trailing) {
+            Rectangle().fill(DS.Palette.glowPrimary.opacity(0.6)).frame(width: 1)
+        }
+        .overlay(CornerBrackets(length: 10).stroke(DS.Palette.cyan.opacity(0.7), lineWidth: 1.5).padding(4))
+    }
+
+    private func item(_ tab: AppState.Tab, _ icon: String, _ label: String) -> some View {
+        let selected = selection == tab
+        return Button {
+            Haptics.tap()
+            selection = tab
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 19, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? DS.Palette.brandOrange : DS.Palette.cyan.opacity(0.85))
+                .frame(width: 44, height: 44)
+                .background { SidebarSelectionBackground(selected: selected) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
 /// Barre de commande (iPad / Mac) : capture vocale, recherche universelle, tâche, note, dossier, assistant.
-/// Raccourcis clavier : ⇧⌘R mémo · ⌘F recherche · ⌘N tâche · ⌥⌘N note · ⇧⌘D dossier · ⇧⌘A assistant.
+/// Raccourcis clavier : menus « Capture » et « Aller à » (SectorOneApp.commands).
 struct QuickActionBar: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
         HStack(spacing: DS.Spacing.l) {
-            action("magnifyingglass", "Rechercher", "f", []) { appState.showSearch = true }
-            action("checklist", "Tâche", "n", [.command]) { appState.showNewTask = true }
-            action("square.and.pencil", "Note", "n", [.command, .option]) { appState.showNewNote = true }
+            action("magnifyingglass", "Rechercher") { appState.showSearch = true }
+            action("checklist", "Tâche") { appState.showNewTask = true }
+            action("square.and.pencil", "Note") { appState.showNewNote = true }
             MicButton(size: 58) { appState.startRecording() }
-                .keyboardShortcut("r", modifiers: [.command, .shift])
-            action("folder.badge.plus", "Dossier", "d", [.command, .shift]) { appState.showNewCase = true }
-            action("sparkles", "Assistant IA", "a", [.command, .shift]) { appState.showAssistant = true }
+            action("folder.badge.plus", "Dossier") { appState.showNewCase = true }
+            action("sparkles", "Assistant IA") { appState.showAssistant = true }
         }
         .padding(.horizontal, DS.Spacing.xl)
         .padding(.vertical, DS.Spacing.xs)
@@ -185,7 +240,7 @@ struct QuickActionBar: View {
         .shadow(color: DS.Palette.glowPrimary.opacity(0.25 * ThemeManager.shared.glowIntensity), radius: 16, y: 6)
     }
 
-    private func action(_ icon: String, _ label: String, _ key: Character, _ modifiers: EventModifiers, _ run: @escaping () -> Void) -> some View {
+    private func action(_ icon: String, _ label: String, _ run: @escaping () -> Void) -> some View {
         Button(action: run) {
             VStack(spacing: 3) {
                 Image(systemName: icon).font(.title3)
@@ -196,7 +251,6 @@ struct QuickActionBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .keyboardShortcut(KeyEquivalent(key), modifiers: modifiers.isEmpty ? .command : modifiers)
         #if os(iOS)
         .hoverEffect(.highlight)
         #endif

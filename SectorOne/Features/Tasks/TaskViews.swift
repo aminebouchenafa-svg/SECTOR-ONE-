@@ -49,6 +49,7 @@ struct TaskRow: View {
             }
             .buttonStyle(.plain)
         }
+        .pointerHover()
     }
 
     private func toggleDone() {
@@ -259,10 +260,13 @@ struct TasksView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        // Clavier : Suppr archive la sélection ; ⌘↩ termine la sélection.
+        .onDeleteCommand { bulk { $0.isArchived = true } }
         .safeAreaInset(edge: .bottom) {
             if !selection.isEmpty {
                 HStack {
                     Button("Terminer (\(selection.count))") { bulk { $0.status = .done } }
+                        .keyboardShortcut(.return, modifiers: .command)
                     Spacer()
                     Button("Reporter à demain") { bulk { TaskActions.postpone($0, days: 1, context: context) } }
                     Spacer()

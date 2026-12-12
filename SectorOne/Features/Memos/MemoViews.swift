@@ -23,6 +23,7 @@ struct MemoRow: View {
             StatusBadge(style: memo.processingStatus.style, compact: true)
         }
         .contentShape(Rectangle())
+        .pointerHover()
     }
 }
 

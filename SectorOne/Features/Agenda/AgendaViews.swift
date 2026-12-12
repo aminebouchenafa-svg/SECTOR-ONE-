@@ -169,6 +169,7 @@ struct EventRow: View {
             if event.isDemo { DemoBadge() }
         }
         .contentShape(Rectangle())
+        .pointerHover()
     }
 }
 

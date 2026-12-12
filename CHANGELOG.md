@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.2.1] — 2026-12-12 — Écarts du cahier « Multi-Skin » comblés (non compilé)
+### Ajouté
+- iPad / Mac : deux modules côte à côte (écran partagé redimensionnable) et ouverture d'un module dans une nouvelle fenêtre.
+- iPhone, skin Holographic HUD : rail de navigation vertical + micro flottant ; feuille « Tous les modules ».
+- Bento : disposition initiale propre à chaque skin, hauteur réglable (compacte / normale / haute), personnalisation enregistrée par skin.
+- Textures en ressources graphiques séparées (grain, or brossé, trame HUD, titane), raccordables, une par skin.
+- Clavier : menus « Aller à » et « Capture », raccourcis sur la sélection de tâches ; survol trackpad sur cartes, lignes et tuiles.
+
 ## [0.2.0] — 2026-12-12 — Multi-Skin Design Engine + Command Center (non compilé)
 ### Ajouté
 - Moteur de thèmes natif (AppTheme, ThemePalette, ThemeTypography, ThemeEffects, ThemeAssets, ThemeLayout, ThemeManager, ThemeProvider, ThemePreview, AdaptiveLayoutManager).

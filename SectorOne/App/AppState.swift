@@ -30,6 +30,8 @@ final class AppState {
     var selectedCaseID: UUID?
     /// Mode Focus : un seul dossier, sans distraction.
     var focusCaseID: UUID?
+    /// Second module affiché côte à côte dans le Command Center (écran partagé).
+    var secondaryModule: AppModule?
     var showSearch = false
     var openEntity: EntityLink?
 

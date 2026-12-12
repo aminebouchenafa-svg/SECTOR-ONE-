@@ -53,11 +53,36 @@ struct RootView: View {
 
 struct TabRootView: View {
     @Environment(AppState.self) private var appState
+    @State private var showModules = false
 
     var body: some View {
         @Bindable var appState = appState
-        // Barre système masquée : barre sur mesure avec micro central surélevé (images de référence).
-        TabView(selection: $appState.tab) {
+        Group {
+            switch ThemeManager.shared.theme.layout.phoneNavigation {
+            case .bottomBar:
+                // Barre système masquée : barre sur mesure avec micro central surélevé.
+                tabs
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        SectorTabBar(selection: $appState.tab) { appState.startRecording() }
+                    }
+            case .sideRail:
+                // Holographic HUD : rail vertical à gauche + micro flottant en bas, à portée du pouce.
+                HStack(spacing: 0) {
+                    SectorSideRail(selection: $appState.tab, onMic: { appState.startRecording() }, onMore: { showModules = true })
+                    tabs
+                        .safeAreaInset(edge: .bottom, spacing: 0) {
+                            MicDock(size: 56) { appState.startRecording() }
+                                .padding(.bottom, DS.Spacing.xs)
+                        }
+                }
+            }
+        }
+        .sheet(isPresented: $showModules) { ModuleGridSheet() }
+    }
+
+    private var tabs: some View {
+        @Bindable var appState = appState
+        return TabView(selection: $appState.tab) {
             NavigationStack { DashboardView() }
                 .toolbar(.hidden, for: .tabBar)
                 .tag(AppState.Tab.dashboard)
@@ -71,8 +96,30 @@ struct TabRootView: View {
                 .toolbar(.hidden, for: .tabBar)
                 .tag(AppState.Tab.tasks)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            SectorTabBar(selection: $appState.tab) { appState.startRecording() }
+    }
+}
+
+/// Tous les modules, accessibles depuis le rail (iPhone, skin HUD).
+struct ModuleGridSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    private let modules: [AppModule] = AppModule.allCases.filter { $0 != .home }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DS.Spacing.m), count: 3), spacing: DS.Spacing.m) {
+                    ForEach(modules) { m in
+                        NavigationLink { ModuleRouter(module: m) } label: {
+                            ModuleTile(icon: m.symbol, title: m.title, color: DS.Palette.accent)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(DS.Spacing.l)
+            }
+            .screenBackground()
+            .navigationTitle("Modules")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
         }
     }
 }

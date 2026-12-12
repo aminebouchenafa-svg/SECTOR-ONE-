@@ -134,6 +134,7 @@ struct AppBackground: View {
                 case .hudGrid: HUDGridBackground(animated: ThemeFX.animationsAllowed(reduceMotion: reduceMotion))
                 case .titaniumLayers: TitaniumBackground(animated: ThemeFX.animationsAllowed(reduceMotion: reduceMotion))
                 }
+                ThemeTexture()
             }
         }
         .accessibilityHidden(true)
@@ -267,6 +268,33 @@ struct TitaniumBackground: View {
                 .blur(radius: 70)
             }
         }
+    }
+}
+
+/// Texture du skin (ressource graphique séparée), posée en mosaïque.
+struct ThemeTexture: View {
+    var body: some View {
+        let assets = ThemeManager.shared.theme.assets
+        Image(assets.textureName)
+            .resizable(resizingMode: .tile)
+            .blendMode(assets.textureBlend.mode)
+            .opacity(assets.textureOpacity)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Pointeur (iPad / Mac)
+
+extension View {
+    /// Retour visuel au survol du trackpad ou de la souris (iPad, Mac Catalyst).
+    func pointerHover(_ lift: Bool = false) -> some View {
+        #if os(iOS)
+        return self.contentShape(.hoverEffect, RoundedRectangle(cornerRadius: DS.Radius.l, style: .continuous))
+            .hoverEffect(lift ? .lift : .highlight)
+        #else
+        return self
+        #endif
     }
 }
 

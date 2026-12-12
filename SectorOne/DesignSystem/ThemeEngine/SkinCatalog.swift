@@ -36,8 +36,10 @@ enum SkinCatalog {
                                     titleWeight: .bold, sectionTracking: 0.8, uppercaseSections: true),
         effects: ThemeEffects(cardStyle: .neonOutline, cornerRadius: 18, borderWidth: 1.2, glowRadius: 14, glowOpacity: 0.45,
                               cardOpacity: 0.82, usesMaterial: true, background: .runwayDusk, ambient: .runwayLights, micHalo: .neonRing),
-        assets: ThemeAssets(iconRendering: .outlineGlow, showsRunway: true, showsRadar: false, showsTechGrid: false),
-        layout: ThemeLayout(phoneHeader: .runwayHero, sidebarSelection: .glowPill, bentoSpacing: 14, phoneModuleColumns: 3, kpiStyleCompact: true))
+        assets: ThemeAssets(iconRendering: .outlineGlow, showsRunway: true, showsRadar: false, showsTechGrid: false,
+                            textureName: "TextureGrain", textureOpacity: 0.06, textureBlend: .overlay),
+        layout: ThemeLayout(phoneHeader: .runwayHero, sidebarSelection: .glowPill, bentoSpacing: 14, phoneModuleColumns: 3, kpiStyleCompact: true,
+                            phoneNavigation: .bottomBar, bentoPreset: .runway))
 
     // MARK: 02 — OBSIDIAN GOLD
     static let obsidianGold = AppTheme(
@@ -68,8 +70,10 @@ enum SkinCatalog {
                                     titleWeight: .semibold, sectionTracking: 1.6, uppercaseSections: true),
         effects: ThemeEffects(cardStyle: .metallicGold, cornerRadius: 16, borderWidth: 1, glowRadius: 18, glowOpacity: 0.35,
                               cardOpacity: 0.9, usesMaterial: false, background: .obsidianCinema, ambient: .warmShimmer, micHalo: .goldRing),
-        assets: ThemeAssets(iconRendering: .gilded3D, showsRunway: false, showsRadar: false, showsTechGrid: false),
-        layout: ThemeLayout(phoneHeader: .cinematicBadges, sidebarSelection: .goldPill, bentoSpacing: 16, phoneModuleColumns: 3, kpiStyleCompact: false))
+        assets: ThemeAssets(iconRendering: .gilded3D, showsRunway: false, showsRadar: false, showsTechGrid: false,
+                            textureName: "TextureBrushedGold", textureOpacity: 0.07, textureBlend: .softLight),
+        layout: ThemeLayout(phoneHeader: .cinematicBadges, sidebarSelection: .goldPill, bentoSpacing: 16, phoneModuleColumns: 3, kpiStyleCompact: false,
+                            phoneNavigation: .bottomBar, bentoPreset: .cinema))
 
     // MARK: 03 — HOLOGRAPHIC HUD
     static let holographicHUD = AppTheme(
@@ -100,8 +104,10 @@ enum SkinCatalog {
                                     titleWeight: .semibold, sectionTracking: 2.0, uppercaseSections: true),
         effects: ThemeEffects(cardStyle: .hudBracket, cornerRadius: 8, borderWidth: 1, glowRadius: 10, glowOpacity: 0.5,
                               cardOpacity: 0.78, usesMaterial: true, background: .hudGrid, ambient: .radarSweep, micHalo: .hudTicks),
-        assets: ThemeAssets(iconRendering: .hudFramed, showsRunway: false, showsRadar: true, showsTechGrid: true),
-        layout: ThemeLayout(phoneHeader: .hudRadar, sidebarSelection: .bracket, bentoSpacing: 10, phoneModuleColumns: 3, kpiStyleCompact: true))
+        assets: ThemeAssets(iconRendering: .hudFramed, showsRunway: false, showsRadar: true, showsTechGrid: true,
+                            textureName: "TextureHUDGrid", textureOpacity: 0.10, textureBlend: .screen),
+        layout: ThemeLayout(phoneHeader: .hudRadar, sidebarSelection: .bracket, bentoSpacing: 10, phoneModuleColumns: 3, kpiStyleCompact: true,
+                            phoneNavigation: .sideRail, bentoPreset: .cockpit))
 
     // MARK: 04 — TITANIUM GLASS
     static let titaniumGlass = AppTheme(
@@ -132,6 +138,8 @@ enum SkinCatalog {
                                     titleWeight: .semibold, sectionTracking: 0.4, uppercaseSections: false),
         effects: ThemeEffects(cardStyle: .frostedGlass, cornerRadius: 22, borderWidth: 1, glowRadius: 20, glowOpacity: 0.25,
                               cardOpacity: 0.55, usesMaterial: true, background: .titaniumLayers, ambient: .floatingLayers, micHalo: .glassRing),
-        assets: ThemeAssets(iconRendering: .glassHierarchical, showsRunway: false, showsRadar: false, showsTechGrid: false),
-        layout: ThemeLayout(phoneHeader: .glassBanner, sidebarSelection: .glassPill, bentoSpacing: 16, phoneModuleColumns: 3, kpiStyleCompact: false))
+        assets: ThemeAssets(iconRendering: .glassHierarchical, showsRunway: false, showsRadar: false, showsTechGrid: false,
+                            textureName: "TextureTitanium", textureOpacity: 0.05, textureBlend: .softLight),
+        layout: ThemeLayout(phoneHeader: .glassBanner, sidebarSelection: .glassPill, bentoSpacing: 16, phoneModuleColumns: 3, kpiStyleCompact: false,
+                            phoneNavigation: .bottomBar, bentoPreset: .gallery))
 }
