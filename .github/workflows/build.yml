@@ -4,6 +4,7 @@ name: Compilation
 # Les erreurs sont publiées en annotations (fichier + ligne).
 on:
   push:
+    paths-ignore: ['web/**', '.github/workflows/web.yml']
   workflow_dispatch:
 
 jobs:

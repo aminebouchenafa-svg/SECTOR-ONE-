@@ -13,7 +13,7 @@ import SwiftData
 @Model
 final class UserProfile {
     var id: UUID = UUID()
-    var fullName: String = "M. A. Bouchenafa"
+    var fullName: String = ""
     var jobTitle: String = "Chef de secteur formation"
     var aircraftSector: String = "Boeing 737 NG & MAX"
     var appName: String = "SECTOR ONE"

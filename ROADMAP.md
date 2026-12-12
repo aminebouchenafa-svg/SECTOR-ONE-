@@ -1,5 +1,9 @@
 # Feuille de route
 
+> **Depuis la 1.0.0, la version principale est la web-app (`web/`)** : phases 1 et 2 réalisées et testées dans Chromium ; à valider sur l'iPad et l'iPhone de l'utilisateur.
+> Prochaines étapes possibles : synchronisation automatique (sur accord), import Excel natif, notifications push (nécessite un serveur — sur accord).
+
+
 ## Phase 1 — MVP fonctionnel (code écrit, compilation et tests à effectuer)
 - [x] Design system, navigation iPhone / iPad / Mac
 - [x] Tableau de bord personnalisable

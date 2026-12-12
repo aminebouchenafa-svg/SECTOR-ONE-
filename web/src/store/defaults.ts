@@ -1,0 +1,61 @@
+import { CATEGORY_CATALOG } from '../core/model'
+import { DEFAULT_LC_RULE } from '../core/rules'
+import type { AppData, DictionaryEntry, Settings } from './types'
+
+export const CARD_IDS = ['summary', 'priorities', 'overdue', 'today', 'waiting', 'upcoming', 'memos', 'cases', 'categories', 'agenda', 'recent', 'chart'] as const
+
+export const DEFAULT_SETTINGS: Settings = {
+  skin: 'neon',
+  appearance: 'auto',
+  effects: true,
+  defaultReminderHour: 8,
+  briefingHour: 7,
+  evaluationFlightsTotal: 5,
+  lcRule: { ...DEFAULT_LC_RULE },
+  speechConsent: false,
+  speechLang: 'fr-FR',
+  autoLockMinutes: 10,
+  hiddenSections: [],
+  dashboardCards: [...CARD_IDS],
+  hiddenCards: [],
+  lastBackupAt: null,
+  groundChecklistTemplate: ["Confirmer l'instructeur", 'Confirmer la salle', 'Vérifier les supports', 'Valider les participants', 'Envoyer les informations', 'Récupérer les documents'],
+  onboarded: false
+}
+
+// Dictionnaire métier initial (§29). Termes conservés tels quels, sans définition inventée.
+const TERMS = ['Boeing 737', 'B737', 'NG', 'MAX', 'FSTD', 'FFS', 'FBS', 'QT', 'ZFTT', 'OPC', 'LPC', 'TRI', 'TRE', 'SFI', 'SFE', 'CRM', 'SSP', 'AEL', 'LIFUS',
+  'PL', 'PNT', 'Line Check', 'FDM', 'SOP', 'FCOM', 'FCTM', 'OMD', 'MANEX', 'RNP', 'LVP', 'LVO', 'GRF', 'BRNAV', 'RNAV', 'Cold Weather', 'Hard Landing', 'Long Touchdown',
+  'Windshear', 'Recurrent Training', 'Remédiation', 'Requalification', 'Permutation', 'Reprogrammation', 'PEQ', 'SKT', 'CBTA', 'UPRT']
+
+export function seedDictionary(now: string): DictionaryEntry[] {
+  return TERMS.map((term, i) => ({ id: `dict-${i}`, createdAt: now, updatedAt: now, term, kind: 'ABBR', variants: [], note: '' }))
+}
+
+/** Données vides : AUCUNE information personnelle n'est pré-remplie (dépôt public). */
+export function emptyData(): AppData {
+  const now = new Date().toISOString()
+  return {
+    schema: 1,
+    profile: { fullName: '', jobTitle: 'Chef de secteur formation', sector: 'Boeing 737 NG & MAX', aircraft: 'B737 NG / MAX', headerLine: '' },
+    settings: structuredClone(DEFAULT_SETTINGS),
+    categories: structuredClone(CATEGORY_CATALOG).map((c, i) => ({ ...c, active: true, sortOrder: i })),
+    cases: [], tasks: [], notes: [], memos: [], events: [], reminders: [], followUps: [], people: [], lineChecks: [],
+    simSessions: [], simSwaps: [], tracks: [], courses: [], projects: [], documents: [],
+    dictionary: seedDictionary(now),
+    templates: [{ id: 'tpl-ground', createdAt: now, updatedAt: now, name: 'Organisation d’un cours au sol', items: [...DEFAULT_SETTINGS.groundChecklistTemplate] }],
+    activity: []
+  }
+}
+
+/** Complète des données anciennes avec les champs ajoutés depuis (migration douce). */
+export function upgrade(d: Partial<AppData>): AppData {
+  const base = emptyData()
+  const out = { ...base, ...d } as AppData
+  out.settings = { ...base.settings, ...(d.settings ?? {}), lcRule: { ...base.settings.lcRule, ...(d.settings?.lcRule ?? {}) } }
+  out.profile = { ...base.profile, ...(d.profile ?? {}) }
+  for (const k of Object.keys(base) as (keyof AppData)[]) {
+    if (Array.isArray(base[k]) && !Array.isArray(out[k])) (out as unknown as Record<string, unknown>)[k] = []
+  }
+  return out
+}

@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [1.0.0] — 2026-12-12 — Web-app (PC, iPad, iPhone par un lien)
+- Nouvelle version principale en web-app (`web/`) : toutes les fonctions des phases 1 et 2 (capture vocale ou écrite, analyse locale par règles, validation, dossiers, tâches/Kanban, notes, agenda, rappels, relances avec historique, briefing, assistant local, recherche tolérante, simulateur/permutations/QT, Line Checks avec import CSV, suivis instruction en ligne/PL/vols d'évaluation, cours au sol, personnel avec détection de doublons, projets, documentation, rapports, archives, 4 skins + Command Center).
+- Coffre chiffré local avec mot de passe + clé de secours ; sauvegarde/synchronisation par fichier chiffré.
+- 36 tests Vitest (logique métier, chiffrement, fusion) ; parcours vérifiés dans Chromium (Playwright).
+- Nom personnel retiré du profil par défaut (dépôt public).
+
 ## [0.3.0] — 2026-12-12 — iPad sans Mac + Phase 2
 ### Modifié
 - Projet converti au format **Swift Playgrounds** (`SectorOne.swiftpm`) : ouvrable et exécutable sur iPad.

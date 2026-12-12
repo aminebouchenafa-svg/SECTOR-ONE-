@@ -2,26 +2,35 @@
 
 **Intelligent Training Management** — *Your Training. Under Control.*
 
-Application personnelle de gestion des activités de formation PNT (Boeing 737 NG & MAX) pour iPhone, iPad et Mac (Mac Catalyst).
+Application personnelle de gestion des activités de formation PNT (Boeing 737 NG & MAX) pour PC, iPad et iPhone (web-app), avec une version native Swift conservée en archive.
 
 > Je parle. L'application comprend. Elle organise. Elle me rappelle. Je garde le contrôle.
 
-## État actuel
+## Version principale : web-app (`web/`)
 
-- Phase 1 + moteur de 4 skins + Command Center iPad écrits en Swift / SwiftUI / SwiftData.
-- Compilation vérifiée par l'intégration continue GitHub (voir l'onglet Actions) ; tests manuels sur appareil à faire.
+SECTOR ONE s'ouvre **par un simple lien**, sans rien installer, sur PC (Edge/Chrome), iPad et iPhone (Safari) :
 
-## Ouvrir l'application sur iPad (sans Mac)
+**https://aminebouchenafa-svg.github.io/SECTOR-ONE-/** (une fois GitHub Pages activé, voir plus bas)
 
-L'application est un projet **Swift Playgrounds** : le dossier `SectorOne.swiftpm`.
+- **Données uniquement sur l'appareil**, chiffrées (AES-256, WebCrypto) avec votre mot de passe. Le lien ne contient que l'interface : quelqu'un d'autre qui l'ouvre voit une application vide.
+- **Clé de secours** (24 caractères) remise à la création : elle permet de définir un nouveau mot de passe si vous l'oubliez. Sans mot de passe ni clé de secours, les données sont irrécupérables.
+- **Synchronisation par fichier** : Paramètres → Sauvegarde → Exporter crée un fichier `.sectorone` chiffré ; sur un autre appareil, « J'ai déjà une sauvegarde » ou « Fusionner ».
+- **Mises à jour automatiques** à l'ouverture ; elles ne touchent jamais les données. Fonctionne ensuite hors connexion.
+- Installer comme une app : iPhone/iPad → Partager → « Sur l'écran d'accueil » ; PC → icône « Installer » dans la barre d'adresse.
 
-1. Installez l'app gratuite **Swift Playgrounds** (App Store) sur l'iPad.
-2. Sur GitHub, ouvrez le dépôt → bouton **Code** → **Download ZIP** (choisissez la branche `claude/sector-one-phase1`).
-3. Dans l'app **Fichiers**, touchez le ZIP pour le décompresser.
-4. Touchez le dossier **`SectorOne.swiftpm`** : il s'ouvre dans Swift Playgrounds.
-5. Touchez **▶︎ (Exécuter)**. L'app se lance en plein écran depuis Playgrounds ; autorisez le micro, la reconnaissance vocale et les notifications quand ils sont demandés.
+Développement : `cd web && npm install && npm test && npm run dev`. Publication automatique par `.github/workflows/web.yml` (tests + build + GitHub Pages).
 
-Pour l'installer comme une vraie app sur l'iPad et l'iPhone : dans Swift Playgrounds, **App Settings → Envoyer à App Store Connect**, puis **TestFlight** (compte Apple Developer requis, 99 $/an).
+**Activer GitHub Pages (une seule fois)** : dépôt → Settings → Pages → Source : **GitHub Actions**.
+
+### Limites connues de la web-app
+- Transcription vocale : celle du navigateur, qui envoie l'audio à Apple/Google/Microsoft → désactivée par défaut, consentement explicite dans Paramètres → Confidentialité. Sans elle, l'audio reste local et le texte se saisit (ou se dicte avec le clavier).
+- Rappels : affichés quand l'application est ouverte ; pour être averti application fermée, exporter le rappel vers le calendrier de l'appareil (.ics avec alerte).
+- Pas de Face ID (inaccessible à une web-app) : le mot de passe le remplace.
+- Les données vivent dans le navigateur : exporter une sauvegarde régulièrement.
+
+## Version native Swift (archive, `SectorOne.swiftpm`)
+
+La version SwiftUI (Swift Playgrounds) est conservée ; elle nécessite Swift Playgrounds ou TestFlight, indisponibles sur un iPad géré par la compagnie.
 
 ## Compilation et tests automatiques
 

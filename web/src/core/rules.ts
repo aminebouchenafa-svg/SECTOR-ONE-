@@ -1,0 +1,350 @@
+import { addDays, addMonths, atTime, clockOf, makeDay, parseDay, daysBetween, type ISODay } from './dates'
+import { fold, tokens, jaccard } from './text'
+import { isOpenCase, type AnalysisItem, type AnalysisReminder, type CaseStatus } from './model'
+
+// ---------------------------------------------------------------------------
+// Rappels : calcul déterministe de l'instant de déclenchement.
+
+export interface PlannerOptions { defaultHour: number; defaultMinute: number }
+
+export function reminderTrigger(r: AnalysisReminder, opts: PlannerOptions, fallbackReference?: ISODay | null, eventTime?: string | null): Date | null {
+  const clock = clockOf(r.time ?? null)
+  if (r.type === 'ABSOLUTE' || r.type === 'FOLLOW_UP') {
+    if (!r.date) return null
+    return atTime(r.date, clock?.h ?? opts.defaultHour, clock?.m ?? opts.defaultMinute)
+  }
+  const ref = r.referenceDate ?? fallbackReference
+  if (!ref) return null
+  return relativeTrigger(ref, eventTime ?? null, r.offsetDays ?? null, r.offsetHours ?? null, r.time ?? null, opts)
+}
+
+export function relativeTrigger(ref: ISODay, refTime: string | null, offsetDays: number | null, offsetHours: number | null, time: string | null, opts: PlannerOptions): Date {
+  if (offsetHours !== null && offsetHours !== undefined) {
+    const ec = clockOf(refTime) ?? { h: opts.defaultHour, m: opts.defaultMinute }
+    const ev = atTime(ref, ec.h, ec.m)
+    return new Date(ev.getTime() + offsetHours * 3_600_000 + (offsetDays ?? 0) * 86_400_000)
+  }
+  const c = clockOf(time)
+  return atTime(addDays(ref, offsetDays ?? 0), c?.h ?? opts.defaultHour, c?.m ?? opts.defaultMinute)
+}
+
+/** Décale un rappel relatif quand la date de référence change (séance déplacée). */
+export function shiftTrigger(old: Date, oldRef: ISODay, newRef: ISODay): Date {
+  const d = new Date(old)
+  d.setDate(d.getDate() + daysBetween(oldRef, newRef))
+  return d
+}
+
+export const REMINDER_PRESETS: { label: string; offsetDays: number | null; offsetHours: number | null }[] = [
+  { label: 'J-30', offsetDays: -30, offsetHours: null }, { label: 'J-15', offsetDays: -15, offsetHours: null },
+  { label: 'J-7', offsetDays: -7, offsetHours: null }, { label: 'J-3', offsetDays: -3, offsetHours: null },
+  { label: 'J-2', offsetDays: -2, offsetHours: null }, { label: 'J-1', offsetDays: -1, offsetHours: null },
+  { label: 'Jour même', offsetDays: 0, offsetHours: null }, { label: 'Une heure avant', offsetDays: null, offsetHours: -1 }
+]
+
+// ---------------------------------------------------------------------------
+// Retard : CALCULÉ, il ne remplace jamais le statut métier.
+
+export function isOverdue(due: Date | null | undefined, open: boolean, now = new Date()): boolean {
+  return !!due && open && due.getTime() < now.getTime()
+}
+
+export function isDayOverdue(due: ISODay | null | undefined, open: boolean, today: ISODay): boolean {
+  return !!due && open && due < today
+}
+
+export type Horizon = '24 heures' | '3 jours' | '7 jours' | '30 jours'
+export function horizonOf(date: Date, now = new Date()): Horizon | null {
+  const delta = date.getTime() - now.getTime()
+  if (delta < 0) return null
+  const h = 3_600_000
+  if (delta <= 24 * h) return '24 heures'
+  if (delta <= 72 * h) return '3 jours'
+  if (delta <= 168 * h) return '7 jours'
+  if (delta <= 720 * h) return '30 jours'
+  return null
+}
+
+// ---------------------------------------------------------------------------
+// Rapprochement avec les dossiers existants (proposition seulement, jamais de fusion automatique).
+
+export interface CaseSnapshot { id: string; title: string; category: string; people: string[]; status: CaseStatus }
+export interface CaseMatch { caseID: string; score: number; reasons: string[] }
+
+const surname = (n: string) => fold(n.split(' ').pop() ?? n)
+
+export function matchCases(item: Pick<AnalysisItem, 'people' | 'title' | 'subcategory' | 'category'>, cases: CaseSnapshot[], threshold = 0.45, limit = 3): CaseMatch[] {
+  const iS = new Set(item.people.map(surname))
+  const iT = tokens(item.title + ' ' + (item.subcategory ?? ''))
+  const out: CaseMatch[] = []
+  for (const c of cases) {
+    if (!isOpenCase(c.status)) continue
+    let score = 0
+    const reasons: string[] = []
+    const shared = [...new Set(c.people.map(surname))].filter((s) => iS.has(s))
+    if (shared.length) { score += 0.45 * shared.length / Math.max(iS.size, 1); reasons.push(`Personne(s) en commun : ${shared.sort().join(', ')}`) }
+    if (c.category === item.category) { score += 0.2; reasons.push('Même catégorie') }
+    const sim = jaccard(iT, tokens(c.title))
+    if (sim > 0) { score += 0.35 * sim; if (sim >= 0.3) reasons.push('Titre proche') }
+    if (score >= threshold) out.push({ caseID: c.id, score, reasons })
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, limit)
+}
+
+// ---------------------------------------------------------------------------
+// Doublons de personnes (signalés, jamais fusionnés automatiquement).
+
+export function similarPeople<T extends { id: string; firstName: string; lastName: string }>(people: T[]): [T, T][] {
+  const pairs: [T, T][] = []
+  for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
+    const a = people[i], b = people[j]
+    const la = fold(a.lastName).trim(), lb = fold(b.lastName).trim()
+    if (!la || !lb) continue
+    const close = la === lb || (la.length >= 4 && lb.length >= 4 && lev1(la, lb))
+    if (close) pairs.push([a, b])
+  }
+  return pairs
+}
+function lev1(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false
+  let i = 0, j = 0, edits = 0
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue }
+    if (++edits > 1) return false
+    if (a.length > b.length) i++
+    else if (b.length > a.length) j++
+    else { i++; j++ }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1
+}
+
+// ---------------------------------------------------------------------------
+// Pseudonymisation (avant tout envoi externe éventuel — désactivé par défaut).
+
+export function anonymize(text: string, knownNames: string[] = []): { text: string; mapping: Record<string, string> } {
+  const mapping: Record<string, string> = {}
+  const v2t = new Map<string, string>()
+  let n = 0
+  const tok = (v: string) => {
+    let t = v2t.get(v)
+    if (!t) { t = `[PERSONNE_${++n}]`; v2t.set(v, t); mapping[t] = v }
+    return t
+  }
+  let out = text.replace(/\b([Cc]ommandant|[Cc]dt|CDT|[Cc]db|CDB|[Cc]aptain|[Cc]apitaine|[Cc]opilote|OPL|[Oo]pl|[Ii]nstructeur|[Ee]xaminateur|[Mm]onsieur|[Mm]adame|Mme|M\.)\s+([A-ZÀ-Ý][\p{L}'-]+(?:\s+[A-ZÀ-Ý][\p{L}'-]+)?)/gu,
+    (_m, rank: string, name: string) => `${rank} ${tok(name)}`)
+  for (const name of [...knownNames].sort((a, b) => b.length - a.length)) {
+    if (name.length < 3) continue
+    out = out.replace(new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'giu'), () => tok(name))
+  }
+  let m = 0
+  out = out.replace(/\b\d{4,}\b/g, (v) => {
+    const k = parseInt(v, 10)
+    if (k >= 1990 && k <= 2100) return v
+    const t = `[MATRICULE_${++m}]`; mapping[t] = v; return t
+  })
+  return { text: out, mapping }
+}
+
+// ---------------------------------------------------------------------------
+// Line Checks (codes du tableau de suivi ; règle OMD à VALIDER par l'utilisateur).
+
+export type LineCheckStatus = 'OK' | 'PROG' | 'PP' | 'LC_PAS' | 'VERIF' | 'A_PROG'
+export const LINE_CHECK_STATUS: Record<LineCheckStatus, { label: string; icon: string; tone: 'green' | 'blue' | 'orange' | 'red' | 'yellow' | 'grey' }> = {
+  OK: { label: 'Effectué – OK', icon: '✓', tone: 'green' },
+  PROG: { label: 'Programmé', icon: '◷', tone: 'blue' },
+  PP: { label: 'À reprogrammer – PP', icon: '⇄', tone: 'orange' },
+  LC_PAS: { label: 'LC non reçu', icon: '✉', tone: 'red' },
+  VERIF: { label: 'À vérifier', icon: '?', tone: 'yellow' },
+  A_PROG: { label: 'À programmer', icon: '○', tone: 'grey' }
+}
+
+export interface LineCheckRule { validityMonths: number; renewalWindowMonths: number; source: string; validatedByUser: boolean }
+export const DEFAULT_LC_RULE: LineCheckRule = { validityMonths: 12, renewalWindowMonths: 3, source: 'OMD Partie D, Éd. 04 Rév. 00, §3.4.5', validatedByUser: false }
+
+const endOfMonth = (d: ISODay) => { const p = parseDay(d)!; return addDays(addMonths(makeDay(p.y, p.m, 1)!, 1), -1) }
+
+export function lcExpiry(rule: LineCheckRule, check: ISODay, previousExpiry?: ISODay | null): ISODay {
+  if (previousExpiry) {
+    const p = parseDay(previousExpiry)!
+    const windowStart = addMonths(makeDay(p.y, p.m, 1)!, -(rule.renewalWindowMonths - 1))
+    if (check <= previousExpiry && check >= windowStart) return endOfMonth(addMonths(addDays(previousExpiry, 1), rule.validityMonths - 1))
+  }
+  return endOfMonth(addMonths(addDays(endOfMonth(check), 1), rule.validityMonths - 1))
+}
+
+export interface LineCheckImportRow {
+  number: number; employeeNumber: string | null; name: string; base: string | null; population: 'CDB' | 'FO'
+  lastCheck: ISODay | null; lastCheckUncertain: boolean; plannedDate: ISODay | null; plannedUncertain: boolean
+  status: LineCheckStatus; observation: string; warnings: string[]
+}
+
+export function parseLcDate(raw: string, today: ISODay): { date: ISODay | null; uncertain: boolean; note: string | null } {
+  let s = raw.trim()
+  const uncertain = s.includes('?')
+  s = s.replace(/\?/g, '').trim()
+  if (!s || ['—', '-', '·'].includes(s)) return { date: null, uncertain: false, note: null }
+  let note: string | null = null
+  const dash = s.search(/[–-]/)
+  if (dash > 0 && dash <= 2) { note = `Plage de dates « ${s} » : dernier jour retenu.`; s = s.slice(dash + 1) }
+  const parts = s.split(/[./]/)
+  const d = parseInt(parts[0], 10), m = parseInt(parts[1], 10)
+  if (parts.length < 2 || isNaN(d) || isNaN(m)) return { date: null, uncertain, note: `Date illisible « ${raw} ».` }
+  let y = parseDay(today)!.y
+  if (parts.length >= 3 && parts[2]) { const yy = parseInt(parts[2], 10); y = yy < 100 ? 2000 + yy : yy }
+  else note = (note ?? '') + `Année absente : ${y} supposée.`
+  return { date: makeDay(y, m, d), uncertain: uncertain || parts.length < 3, note }
+}
+
+export function splitCSV(line: string, sep: string): string[] {
+  const out: string[] = []
+  let cur = '', q = false
+  for (const ch of line) {
+    if (ch === '"') { q = !q; continue }
+    if (ch === sep && !q) { out.push(cur); cur = ''; continue }
+    cur += ch
+  }
+  out.push(cur)
+  return out
+}
+
+export function lcStatusFrom(raw: string, observation: string, planned: ISODay | null): LineCheckStatus {
+  const f = fold(raw + ' ' + observation)
+  if (f.includes('lc pas') || f.includes('non recu') || f.includes('pas recu')) return 'LC_PAS'
+  if (f.includes('verifier')) return 'VERIF'
+  if (f.includes('reprogrammer') || /(?<![a-z])pp(?![a-z])/.test(f)) return 'PP'
+  if (f.includes('a programmer')) return 'A_PROG'
+  if (/(?<![a-z])ok(?![a-z])/.test(f) || f.includes('effectue')) return 'OK'
+  if (f.includes('programme')) return 'PROG'
+  return planned ? 'PROG' : 'A_PROG'
+}
+
+/** Colonnes attendues : N° ; Matricule ; Nom ; Base ; Dernier LC ; Date prévue ; Statut ; Observation ; Population */
+export function parseLineCheckCSV(text: string, today: ISODay, defaultPop: 'CDB' | 'FO' = 'CDB'): LineCheckImportRow[] {
+  const lines = text.replace(/\r\n/g, '\n').split('\n').filter((l) => l.trim())
+  if (!lines.length) return []
+  const sep = (lines[0].split(';').length >= lines[0].split(',').length) ? ';' : ','
+  const rows: LineCheckImportRow[] = []
+  lines.forEach((line, idx) => {
+    if (idx === 0 && fold(line).includes('nom')) return
+    const cols = splitCSV(line, sep).map((c) => c.trim())
+    if (cols.length < 3) return
+    const col = (i: number) => cols[i] ?? ''
+    const name = col(2)
+    if (!name) return
+    const w: string[] = []
+    const last = parseLcDate(col(4), today), planned = parseLcDate(col(5), today)
+    if (last.note) w.push(`Dernier LC : ${last.note}`)
+    if (planned.note) w.push(`Date prévue : ${planned.note}`)
+    if (last.uncertain) w.push('Dernier LC : lecture incertaine.')
+    if (planned.uncertain) w.push('Date prévue : lecture incertaine.')
+    const status = lcStatusFrom(col(6), col(7), planned.date)
+    if (status === 'OK' && planned.date && planned.date > today) w.push('« OK » indiqué pour une date future : à vérifier.')
+    const pr = fold(col(8))
+    const population = pr.startsWith('fo') || pr.includes('copilote') || pr.startsWith('opl') ? 'FO' : pr.startsWith('cdb') || pr.includes('commandant') ? 'CDB' : defaultPop
+    rows.push({ number: parseInt(col(0), 10) || rows.length + 1, employeeNumber: col(1) && col(1) !== '·' ? col(1) : null, name,
+      base: col(3) && col(3) !== '·' ? col(3) : null, population, lastCheck: last.date, lastCheckUncertain: last.uncertain,
+      plannedDate: planned.date, plannedUncertain: planned.uncertain, status, observation: col(7), warnings: w })
+  })
+  return rows
+}
+
+// ---------------------------------------------------------------------------
+// Planning simulateur (créneaux, codes de séance, syllabus QT).
+
+export type SimKind = 'FBS' | 'FFS' | 'SKT' | 'ZFTT' | 'LVO_RNAV' | 'CBTA' | 'UPRT' | 'RECURRENT' | 'OTHER'
+export const SIM_KIND_LABEL: Record<SimKind, string> = { FBS: 'FBS', FFS: 'FFS', SKT: 'Skill Test', ZFTT: 'ZFTT', LVO_RNAV: 'LVO / RNAV', CBTA: 'CBTA', UPRT: 'UPRT', RECURRENT: 'Équipage (périodique)', OTHER: 'Autre' }
+
+export interface SimCode { kind: SimKind; crewNumber: number | null; lesson: number | null; participants: string[]; raw: string }
+
+export function parseSimCode(raw: string): SimCode | null {
+  const t = raw.trim()
+  if (!t || t.toLowerCase() === 'none') return null
+  const f = fold(t)
+  const num = (key: string) => { const m = new RegExp(`${key}\\s*(\\d+)`).exec(f); return m ? parseInt(m[1], 10) : null }
+  const crew = num('peq')
+  let kind: SimKind = 'OTHER', lesson: number | null = null
+  if (f.includes('skt') || f.includes('skill test')) kind = 'SKT'
+  else if (f.includes('zftt')) kind = 'ZFTT'
+  else if (f.includes('lvo') || f.includes('rnav')) kind = 'LVO_RNAV'
+  else if (f.includes('ffs')) { kind = 'FFS'; lesson = num('ffs') }
+  else if (f.includes('fbs')) { kind = 'FBS'; lesson = num('fbs') }
+  else if (f.includes('uprt')) kind = 'UPRT'
+  else if (f.includes('cbta')) kind = 'CBTA'
+  else if (f.includes('cdb') || f.includes('fo:') || f.includes('+')) kind = 'RECURRENT'
+  const participants: string[] = []
+  if (kind === 'RECURRENT' || kind === 'CBTA') {
+    for (const part of t.replace(/cbta/gi, '').split('+')) {
+      let p = part
+      const c = p.indexOf(':')
+      if (c >= 0) p = p.slice(c + 1)
+      p = p.trim()
+      if (p) participants.push(p)
+    }
+  }
+  return { kind, crewNumber: crew, lesson, participants, raw: t }
+}
+
+export interface SimSlot { id: number; start: string; end: string }
+export const DEFAULT_SLOTS: SimSlot[] = [
+  { id: 1, start: '05:20', end: '09:20' }, { id: 2, start: '09:30', end: '13:30' }, { id: 3, start: '13:40', end: '17:40' },
+  { id: 4, start: '20:00', end: '00:00' }, { id: 5, start: '00:10', end: '04:10' }
+]
+
+export interface QTStep { id: string; title: string; kind: SimKind; lesson: number | null }
+export const QT_SOURCE = 'OMD Partie D, Éd. 04 Rév. 00, chapitre 17'
+export const QT_STEPS: QTStep[] = [
+  ...[1, 2, 3, 4, 5].map((n) => ({ id: `FBS${n}`, title: `FBS ${n}`, kind: 'FBS' as SimKind, lesson: n })),
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ id: `FFS${n}`, title: `FFS ${n}`, kind: 'FFS' as SimKind, lesson: n })),
+  { id: 'SKT', title: 'Skill Test simulateur', kind: 'SKT', lesson: null },
+  { id: 'ZFTT', title: 'ZFTT', kind: 'ZFTT', lesson: null },
+  { id: 'LVO', title: 'LVO / RNAV', kind: 'LVO_RNAV', lesson: null }
+]
+export const qtStepFor = (c: SimCode) => QT_STEPS.find((s) => s.kind === c.kind && (s.lesson === null || s.lesson === c.lesson)) ?? null
+
+export function qtProgress(sessions: { day: ISODay; code: SimCode }[], crew: number, today: ISODay) {
+  const planned: Record<string, ISODay> = {}
+  for (const s of sessions) {
+    if (s.code.crewNumber !== crew) continue
+    const st = qtStepFor(s.code)
+    if (st) planned[st.id] = planned[st.id] && planned[st.id] > s.day ? planned[st.id] : s.day
+  }
+  const completedCount = QT_STEPS.filter((s) => planned[s.id] && planned[s.id] < today).length
+  const next = QT_STEPS.find((s) => !planned[s.id] || planned[s.id] >= today) ?? null
+  return { planned, completedCount, next }
+}
+
+export interface SimImportEntry { day: ISODay; slot: number; instructor: string | null; code: SimCode }
+
+/** Planning à deux lignes par jour : (jour ; date ; instr S1 ; instr S2 …) puis ( ; ; séance S1 ; séance S2 …). */
+export function parseSimPlanningCSV(text: string, today: ISODay): SimImportEntry[] {
+  const lines = text.replace(/\r\n/g, '\n').split('\n')
+  const sep = (lines[0] ?? '').includes(';') ? ';' : ','
+  const out: SimImportEntry[] = []
+  let i = 0
+  while (i < lines.length) {
+    const cols = splitCSV(lines[i], sep)
+    const day = cols.length >= 3 ? parsePlanningDay(cols[1], today) : null
+    if (day) {
+      const sess = i + 1 < lines.length ? splitCSV(lines[i + 1], sep) : []
+      for (let s = 2; s < Math.max(cols.length, sess.length); s++) {
+        const instr = (cols[s] ?? '').trim()
+        const code = parseSimCode(sess[s] ?? '')
+        if (code) out.push({ day, slot: s - 1, instructor: instr || null, code })
+      }
+      i += 2
+    } else i++
+  }
+  return out
+}
+
+function parsePlanningDay(raw: string, today: ISODay): ISODay | null {
+  const s = raw.trim()
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) { const p = s.slice(0, 10).split('-').map(Number); return makeDay(p[0], p[1], p[2]) }
+  const parts = s.split(/[/.]/)
+  if (parts.length < 2) return null
+  const d = parseInt(parts[0], 10), m = parseInt(parts[1], 10)
+  if (isNaN(d) || isNaN(m)) return null
+  let y = parseDay(today)!.y
+  if (parts[2]) { const yy = parseInt(parts[2], 10); y = yy < 100 ? 2000 + yy : yy }
+  return makeDay(y, m, d)
+}

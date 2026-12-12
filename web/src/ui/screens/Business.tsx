@@ -1,0 +1,706 @@
+import { useEffect, useState } from 'preact/hooks'
+import type { JSX } from 'preact'
+import { Badge, Btn, Card, Check, Empty, Field, Notice, Progress, Row, Seg, Select, Sheet, TextArea, TextInput, confirmAction, fmtDateTime, fmtDayNice, today, toast, DemoBadge, CaseStatusBadge, category, PriorityBadge } from '../kit'
+import { Icon } from '../icons'
+import { navigate, type Route } from '../router'
+import { byId, create, getData, list, mutate, remove, update, useStore } from '../../store/store'
+import { addDays, frShort, daysBetween, type ISODay } from '../../core/dates'
+import { DEFAULT_SLOTS, LINE_CHECK_STATUS, QT_SOURCE, QT_STEPS, SIM_KIND_LABEL, lcExpiry, parseLineCheckCSV, parseSimCode, parseSimPlanningCSV, qtProgress, similarPeople, type LineCheckImportRow, type LineCheckStatus, type SimImportEntry } from '../../core/rules'
+import { PRIORITY, type Priority } from '../../core/model'
+import { downloadBlob } from '../../store/backup'
+import { openSheet } from '../sheets'
+import { uid, fold } from '../../core/text'
+import type { CourseStatus, GroundCourse, LineCheck, Project, ProjectStatus, SimSession, SimStatus, SimSwap, Track, TrackType } from '../../store/types'
+
+const SIM_STATUS: Record<SimStatus, { label: string; tone: 'blue' | 'yellow' | 'green' | 'grey' | 'orange' | 'red'; icon: string }> = {
+  SCHEDULED: { label: 'Programmé', tone: 'blue', icon: '◷' }, SWAP_REQUESTED: { label: 'Permutation demandée', tone: 'yellow', icon: '⇄' },
+  SWAP_PENDING: { label: 'Permutation en attente', tone: 'yellow', icon: '⧗' }, SWAP_CONFIRMED: { label: 'Permutation confirmée', tone: 'green', icon: '✓' },
+  CANCELLED: { label: 'Annulé', tone: 'grey', icon: '✕' }, POSTPONED: { label: 'Reporté', tone: 'orange', icon: '↷' }, TO_RESCHEDULE: { label: 'À reprogrammer', tone: 'orange', icon: '⇄' },
+  DONE: { label: 'Effectué', tone: 'green', icon: '✓' }
+}
+
+function csvPick(onText: (t: string) => void) {
+  const i = document.createElement('input')
+  i.type = 'file'; i.accept = '.csv,text/csv,text/plain'
+  i.onchange = async () => { const f = i.files?.[0]; if (f) onText(await f.text()) }
+  i.click()
+}
+
+// --- Simulateur ------------------------------------------------------------------------------------
+
+export function Simulator({ route }: { route: Route }) {
+  useStore()
+  const [view, setView] = useState<'planning' | 'table' | 'swaps' | 'qt'>((route.query.get('v') as 'swaps') ?? 'planning')
+  const [from, setFrom] = useState<ISODay>(route.query.get('d') ?? addDays(today(), -((new Date().getDay() + 6) % 7)))
+  const [edit, setEdit] = useState<SimSession | 'new' | null>(null)
+  const [swap, setSwap] = useState<SimSwap | 'new' | null>(null)
+  const [imp, setImp] = useState<SimImportEntry[] | null>(null)
+  const sessions = list('simSessions')
+  return (
+    <div class="page">
+      <div class="page-head">
+        <h1>Simulateur</h1>
+        <div class="row wrap">
+          <Seg value={view} options={[['planning', 'Planning'], ['table', 'Tableau'], ['swaps', 'Permutations'], ['qt', 'Suivi QT']]} onChange={setView} />
+          <Btn icon="upload" kind="ghost" title="Importer un planning CSV" onClick={() => csvPick((t) => setImp(parseSimPlanningCSV(t, today())))} />
+          <Btn kind="primary" icon="plus" onClick={() => setEdit('new')}>Séance</Btn>
+        </div>
+      </div>
+      {view === 'planning' && <SimPlanning from={from} setFrom={setFrom} sessions={sessions} onEdit={setEdit} />}
+      {view === 'table' && <SimTable sessions={sessions} onEdit={setEdit} />}
+      {view === 'swaps' && <Swaps onEdit={setSwap} />}
+      {view === 'qt' && <QTView sessions={sessions} />}
+      {edit && <SimSessionSheet s={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSwap={(s) => { setEdit(null); setSwap({ id: '', createdAt: '', updatedAt: '', sessionAId: s.id, sessionBId: null, proposedDate: null, requestDate: today(), people: s.participants, instructorOk: false, programmingOk: false, peopleOk: false, status: 'REQUESTED', notes: '', history: [] }) }} />}
+      {swap && <SwapSheet s={swap === 'new' ? null : swap} onClose={() => setSwap(null)} />}
+      {imp && <SimImportSheet entries={imp} onClose={() => setImp(null)} />}
+    </div>
+  )
+}
+
+function SimPlanning({ from, setFrom, sessions, onEdit }: { from: ISODay; setFrom: (d: ISODay) => void; sessions: SimSession[]; onEdit: (s: SimSession) => void }) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(from, i))
+  const t = today()
+  return (
+    <>
+      <div class="row between" style={{ marginBottom: '10px' }}>
+        <Btn icon="back" kind="ghost" title="Semaine précédente" onClick={() => setFrom(addDays(from, -7))} />
+        <strong>Semaine du {frShort(from)}</strong>
+        <Btn icon="chevron" kind="ghost" title="Semaine suivante" onClick={() => setFrom(addDays(from, 7))} />
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Jour</th>{DEFAULT_SLOTS.map((s) => <th>S{s.id}<br /><span class="xs">{s.start}–{s.end}</span></th>)}</tr></thead>
+          <tbody>{days.map((d) => (
+            <tr style={d === t ? { outline: '2px solid var(--accent)' } : undefined}>
+              <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{fmtDayNice(d)}<br /><span class="xs muted">{frShort(d)}</span></td>
+              {DEFAULT_SLOTS.map((sl) => {
+                const here = sessions.filter((s) => s.date === d && s.slot === sl.id)
+                return <td style={{ minWidth: '130px' }}>{here.map((s) => (
+                  <button class="card flat clickable" style={{ padding: '6px 8px', width: '100%', textAlign: 'left', marginBottom: '4px', borderLeft: `3px solid var(--${SIM_STATUS[s.status].tone === 'yellow' ? 'yellow' : SIM_STATUS[s.status].tone})` }} onClick={() => onEdit(s)}>
+                    <div class="small" style={{ fontWeight: 600, textDecoration: s.status === 'CANCELLED' ? 'line-through' : undefined }}>{s.code}</div>
+                    <div class="xs muted">{s.instructor || '—'} <DemoBadge on={s.isDemo} /></div>
+                    {s.status !== 'SCHEDULED' && <Badge tone={SIM_STATUS[s.status].tone} icon={SIM_STATUS[s.status].icon}>{SIM_STATUS[s.status].label}</Badge>}
+                  </button>
+                ))}</td>
+              })}
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <p class="xs muted" style={{ marginTop: '8px' }}>Créneaux S1–S5 issus de votre planning. Ce planning personnel ne remplace pas la programmation officielle.</p>
+    </>
+  )
+}
+
+function SimTable({ sessions, onEdit }: { sessions: SimSession[]; onEdit: (s: SimSession) => void }) {
+  const [f, setF] = useState<'future' | 'all'>('future')
+  const t = today()
+  const rows = sessions.filter((s) => f === 'all' || s.date >= t).sort((a, b) => a.date.localeCompare(b.date) || (a.slot ?? 0) - (b.slot ?? 0))
+  return (
+    <>
+      <div style={{ marginBottom: '10px' }}><Seg value={f} options={[['future', 'À venir'], ['all', 'Toutes']]} onChange={setF} /></div>
+      {rows.length ? <div class="table-wrap"><table class="table">
+        <thead><tr><th>Date</th><th>Créneau</th><th>Séance</th><th>Type</th><th>Pilotes / équipage</th><th>Instructeur</th><th>Statut</th><th>Motif</th></tr></thead>
+        <tbody>{rows.map((s) => <tr class="clickable" onClick={() => onEdit(s)}>
+          <td>{frShort(s.date)}</td><td>{s.slot ? `S${s.slot}` : ''} {s.start ?? ''}</td><td><strong>{s.code}</strong> <DemoBadge on={s.isDemo} /></td><td>{SIM_KIND_LABEL[s.kind]}{s.crewNumber ? ` · PEQ ${s.crewNumber}` : ''}</td>
+          <td>{s.participants.join(', ')}</td><td>{s.instructor}</td><td><Badge tone={SIM_STATUS[s.status].tone} icon={SIM_STATUS[s.status].icon}>{SIM_STATUS[s.status].label}</Badge></td><td class="small">{s.reason}</td>
+        </tr>)}</tbody>
+      </table></div> : <Card><Empty icon="gauge" title="Aucune séance" /></Card>}
+    </>
+  )
+}
+
+function SimSessionSheet({ s, onClose, onSwap }: { s: SimSession | null; onClose: () => void; onSwap: (s: SimSession) => void }) {
+  const [x, setX] = useState<SimSession>(() => s ? { ...s } : { id: '', createdAt: '', updatedAt: '', date: today(), slot: 1, start: DEFAULT_SLOTS[0].start, end: DEFAULT_SLOTS[0].end, instructor: '', code: '', kind: 'OTHER', crewNumber: null, lesson: null, participants: [], simulator: 'FFS B737', site: '', status: 'SCHEDULED', reason: '', history: [] })
+  const set = (p: Partial<SimSession>) => setX({ ...x, ...p })
+  const save = () => {
+    const c = parseSimCode(x.code)
+    const parsed = c ? { kind: c.kind, crewNumber: c.crewNumber, lesson: c.lesson, participants: x.participants.length ? x.participants : c.participants } : {}
+    const stamp = new Date().toISOString()
+    if (s) {
+      const hist = [...s.history]
+      if (s.status !== x.status) hist.push({ at: stamp, text: `Statut : ${SIM_STATUS[s.status].label} → ${SIM_STATUS[x.status].label}${x.reason ? ` (${x.reason})` : ''}` })
+      if (s.date !== x.date || s.slot !== x.slot) hist.push({ at: stamp, text: `Déplacée : ${frShort(s.date)} S${s.slot} → ${frShort(x.date)} S${x.slot}` })
+      update('simSessions', s.id, { ...x, ...parsed, history: hist }, `Séance simulateur modifiée : ${x.code}`)
+    } else {
+      const { id: _i, createdAt: _c, updatedAt: _u, ...rest } = x
+      create('simSessions', { ...rest, ...parsed, history: [{ at: stamp, text: 'Séance créée' }] })
+    }
+    onClose(); toast('Séance enregistrée')
+  }
+  return (
+    <Sheet title={s ? 'Séance simulateur' : 'Nouvelle séance'} onClose={onClose}>
+      <div class="form">
+        <Field label="Code de la séance" full><TextInput value={x.code} onInput={(v) => set({ code: v })} placeholder="Ex. PEQ 35 FBS 2, CDB:NOM+FO:NOM, SKT, ZFTT" autoFocus /></Field>
+        <Field label="Date"><TextInput type="date" value={x.date} onInput={(v) => set({ date: v || today() })} /></Field>
+        <Field label="Créneau"><Select value={String(x.slot ?? '')} options={DEFAULT_SLOTS.map((sl) => [String(sl.id), `S${sl.id} (${sl.start}–${sl.end})`] as [string, string])} onChange={(v) => { const sl = DEFAULT_SLOTS.find((y) => String(y.id) === v); set({ slot: sl?.id ?? null, start: sl?.start ?? null, end: sl?.end ?? null }) }} allowEmpty="—" /></Field>
+        <Field label="Instructeur"><TextInput value={x.instructor} onInput={(v) => set({ instructor: v })} /></Field>
+        <Field label="Pilotes (virgules)"><TextInput value={x.participants.join(', ')} onInput={(v) => set({ participants: v.split(',').map((y) => y.trim()).filter(Boolean) })} /></Field>
+        <Field label="Simulateur"><TextInput value={x.simulator} onInput={(v) => set({ simulator: v })} /></Field>
+        <Field label="Site"><TextInput value={x.site} onInput={(v) => set({ site: v })} /></Field>
+        <Field label="Statut"><Select value={x.status} options={Object.entries(SIM_STATUS).map(([k, v]) => [k, v.label]) as [SimStatus, string][]} onChange={(v) => set({ status: v ?? 'SCHEDULED' })} /></Field>
+        <Field label="Motif de modification"><TextInput value={x.reason} onInput={(v) => set({ reason: v })} /></Field>
+      </div>
+      {s && s.history.length > 0 && <details style={{ marginTop: '10px' }}><summary class="small">Historique ({s.history.length})</summary>{s.history.slice().reverse().map((h) => <div class="small">{fmtDateTime(h.at)} — {h.text}</div>)}</details>}
+      <div class="row between wrap" style={{ marginTop: '16px' }}>
+        <div class="row">{s && <Btn kind="danger" icon="trash" onClick={() => { if (confirmAction('Supprimer cette séance ?')) { remove('simSessions', s.id); onClose() } }}>Supprimer</Btn>}{s && <Btn icon="swap" onClick={() => onSwap(s)}>Permutation</Btn>}</div>
+        <div class="row"><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={save} disabled={!x.code.trim()}>Enregistrer</Btn></div>
+      </div>
+    </Sheet>
+  )
+}
+
+const SWAP_LABEL: Record<SimSwap['status'], [string, 'yellow' | 'green' | 'grey' | 'blue' | 'red']> = { REQUESTED: ['Demandée', 'yellow'], PENDING: ['En attente', 'yellow'], CONFIRMED: ['Confirmée – à appliquer', 'blue'], APPLIED: ['Appliquée', 'green'], REFUSED: ['Refusée', 'red'], CANCELLED: ['Annulée', 'grey'] }
+
+function Swaps({ onEdit }: { onEdit: (s: SimSwap) => void }) {
+  const sw = list('simSwaps').sort((a, b) => b.requestDate.localeCompare(a.requestDate))
+  const label = (id: string | null) => { const s = id ? byId('simSessions', id) : null; return s ? `${frShort(s.date)} S${s.slot ?? '?'} · ${s.code}` : '—' }
+  return sw.length ? (
+    <div class="col gap3">{sw.map((s) => (
+      <Card onClick={() => onEdit(s)}>
+        <div class="row between wrap"><strong>{s.people.join(' / ') || 'Permutation'} <DemoBadge on={s.isDemo} /></strong><Badge tone={SWAP_LABEL[s.status][1]}>{SWAP_LABEL[s.status][0]}</Badge></div>
+        <div class="small muted" style={{ marginTop: '4px' }}>Séance initiale : {label(s.sessionAId)}{s.sessionBId ? ` ⇄ ${label(s.sessionBId)}` : s.proposedDate ? ` → nouvelle date proposée ${frShort(s.proposedDate)}` : ''}</div>
+        <div class="row wrap" style={{ marginTop: '8px' }}>
+          <Badge tone={s.instructorOk ? 'green' : 'grey'} icon={s.instructorOk ? '✓' : '○'}>Instructeur</Badge>
+          <Badge tone={s.programmingOk ? 'green' : 'grey'} icon={s.programmingOk ? '✓' : '○'}>Programmation</Badge>
+          <Badge tone={s.peopleOk ? 'green' : 'grey'} icon={s.peopleOk ? '✓' : '○'}>Personnes concernées</Badge>
+          <span class="xs muted">Demandée le {frShort(s.requestDate)}</span>
+        </div>
+      </Card>
+    ))}</div>
+  ) : <Card><Empty icon="swap" title="Aucune permutation">Ouvrez une séance puis « Permutation ».</Empty></Card>
+}
+
+function SwapSheet({ s, onClose }: { s: SimSwap | null; onClose: () => void }) {
+  const [x, setX] = useState<SimSwap>(() => s ? { ...s } : { id: '', createdAt: '', updatedAt: '', sessionAId: '', sessionBId: null, proposedDate: null, requestDate: today(), people: [], instructorOk: false, programmingOk: false, peopleOk: false, status: 'REQUESTED', notes: '', history: [] })
+  const set = (p: Partial<SimSwap>) => setX({ ...x, ...p })
+  const sessions = list('simSessions').filter((y) => y.date >= addDays(today(), -30)).sort((a, b) => a.date.localeCompare(b.date))
+  const opts = sessions.map((y) => [y.id, `${frShort(y.date)} S${y.slot ?? '?'} · ${y.code}`] as [string, string])
+  const isNew = !s || !s.id
+  const allOk = x.instructorOk && x.programmingOk && x.peopleOk
+  const save = (patch: Partial<SimSwap> = {}, text?: string) => {
+    const stamp = new Date().toISOString()
+    const next = { ...x, ...patch }
+    if (allOk && next.status === 'PENDING') next.status = 'CONFIRMED'
+    const hist = [...next.history, ...(text ? [{ at: stamp, text }] : [])]
+    if (isNew) {
+      const { id: _i, createdAt: _c, updatedAt: _u, ...rest } = next
+      create('simSwaps', { ...rest, status: next.status === 'REQUESTED' ? 'PENDING' : next.status, history: [{ at: stamp, text: 'Permutation demandée' }, ...hist] })
+      for (const id of [next.sessionAId, next.sessionBId]) if (id) update('simSessions', id, { status: 'SWAP_PENDING' })
+    } else update('simSwaps', x.id, { ...next, history: hist }, text ?? 'Permutation modifiée')
+    onClose()
+  }
+  // Application : la programmation initiale n'est modifiée QU'APRÈS confirmation et validation explicite.
+  const apply = () => {
+    if (!confirmAction('Appliquer la permutation au planning ? Les séances seront modifiées (l’historique conserve la programmation initiale).')) return
+    const a = byId('simSessions', x.sessionAId), b = x.sessionBId ? byId('simSessions', x.sessionBId) : null
+    const stamp = new Date().toISOString()
+    if (a && b) {
+      update('simSessions', a.id, { participants: b.participants, code: b.code, status: 'SWAP_CONFIRMED', history: [...a.history, { at: stamp, text: `Permutation appliquée : ${a.code} ⇄ ${b.code}` }] })
+      update('simSessions', b.id, { participants: a.participants, code: a.code, status: 'SWAP_CONFIRMED', history: [...b.history, { at: stamp, text: `Permutation appliquée : ${b.code} ⇄ ${a.code}` }] })
+    } else if (a && x.proposedDate) {
+      update('simSessions', a.id, { date: x.proposedDate, status: 'SWAP_CONFIRMED', history: [...a.history, { at: stamp, text: `Déplacée du ${frShort(a.date)} au ${frShort(x.proposedDate)} (permutation confirmée)` }] })
+    }
+    save({ status: 'APPLIED' }, 'Permutation appliquée au planning')
+  }
+  return (
+    <Sheet title={isNew ? 'Nouvelle permutation' : 'Permutation'} onClose={onClose}>
+      <div class="form">
+        <Field label="Séance initiale" full><Select value={x.sessionAId || null} options={opts} onChange={(v) => set({ sessionAId: v ?? '' })} allowEmpty="— Choisir —" /></Field>
+        <Field label="Échanger avec la séance" full><Select value={x.sessionBId} options={opts.filter(([id]) => id !== x.sessionAId)} onChange={(v) => set({ sessionBId: v })} allowEmpty="— Aucune (nouvelle date) —" /></Field>
+        {!x.sessionBId && <Field label="Nouvelle date proposée"><TextInput type="date" value={x.proposedDate} onInput={(v) => set({ proposedDate: v || null })} /></Field>}
+        <Field label="Date de la demande"><TextInput type="date" value={x.requestDate} onInput={(v) => set({ requestDate: v || today() })} /></Field>
+        <Field label="Personnes concernées" full><TextInput value={x.people.join(', ')} onInput={(v) => set({ people: v.split(',').map((y) => y.trim()).filter(Boolean) })} /></Field>
+        <div class="full col">
+          <Check checked={x.instructorOk} onChange={(v) => set({ instructorOk: v })} label="Disponibilité instructeur confirmée" />
+          <Check checked={x.programmingOk} onChange={(v) => set({ programmingOk: v })} label="Confirmation de la programmation" />
+          <Check checked={x.peopleOk} onChange={(v) => set({ peopleOk: v })} label="Confirmation des personnes concernées" />
+        </div>
+        <Field label="Notes" full><TextArea value={x.notes} onInput={(v) => set({ notes: v })} rows={2} /></Field>
+      </div>
+      <Notice icon="shield">La séance initiale n'est <strong>pas modifiée</strong> tant que la permutation n'est pas confirmée puis appliquée par vous.</Notice>
+      {!isNew && x.history.length > 0 && <details style={{ marginTop: '8px' }}><summary class="small">Historique</summary>{x.history.slice().reverse().map((h) => <div class="small">{fmtDateTime(h.at)} — {h.text}</div>)}</details>}
+      <div class="row between wrap" style={{ marginTop: '16px' }}>
+        <div class="row wrap">
+          {!isNew && ['PENDING', 'REQUESTED', 'CONFIRMED'].includes(x.status) && <Btn kind="danger" onClick={() => { save({ status: 'REFUSED' }, 'Permutation refusée'); for (const id of [x.sessionAId, x.sessionBId]) if (id) update('simSessions', id, { status: 'SCHEDULED' }) }}>Refusée</Btn>}
+          {!isNew && ['PENDING', 'REQUESTED', 'CONFIRMED'].includes(x.status) && <Btn onClick={() => { save({ status: 'CANCELLED' }, 'Permutation annulée'); for (const id of [x.sessionAId, x.sessionBId]) if (id) update('simSessions', id, { status: 'SCHEDULED' }) }}>Annuler la demande</Btn>}
+          {!isNew && allOk && x.status !== 'APPLIED' && <Btn kind="primary" icon="check" onClick={apply}>Appliquer au planning</Btn>}
+        </div>
+        <div class="row"><Btn onClick={onClose}>Fermer</Btn><Btn kind="primary" disabled={!x.sessionAId} onClick={() => save({}, isNew ? undefined : 'Confirmations mises à jour')}>Enregistrer</Btn></div>
+      </div>
+    </Sheet>
+  )
+}
+
+function QTView({ sessions }: { sessions: SimSession[] }) {
+  const t = today()
+  const crews = [...new Set(sessions.map((s) => s.crewNumber).filter((x): x is number => x !== null))].sort((a, b) => a - b)
+  const data = sessions.map((s) => ({ day: s.date, code: parseSimCode(s.code) })).filter((x): x is { day: string; code: NonNullable<ReturnType<typeof parseSimCode>> } => !!x.code)
+  return (
+    <>
+      <Notice icon="doc">Étapes issues de : {QT_SOURCE}. Une étape est comptée « passée » lorsque sa séance programmée est antérieure à aujourd'hui : c'est un suivi du planning, <strong>pas une validation</strong> de la qualification.</Notice>
+      {crews.length ? <div class="col gap3" style={{ marginTop: '12px' }}>{crews.map((c) => {
+        const p = qtProgress(data, c, t)
+        return (
+          <Card title={`Équipage PEQ ${c}`} icon="people">
+            <Progress value={p.completedCount} total={QT_STEPS.length} label="Séances passées au planning" />
+            <div class="row wrap" style={{ marginTop: '10px', gap: '4px' }}>{QT_STEPS.map((s) => <Badge tone={p.planned[s.id] ? (p.planned[s.id] < t ? 'green' : 'blue') : 'grey'} icon={p.planned[s.id] ? (p.planned[s.id] < t ? '✓' : '◷') : '○'}>{s.title}{p.planned[s.id] ? ` · ${frShort(p.planned[s.id])}` : ''}</Badge>)}</div>
+            {p.next && <div class="small" style={{ marginTop: '8px' }}>Prochaine étape : <strong>{p.next.title}</strong>{p.planned[p.next.id] ? ` le ${frShort(p.planned[p.next.id])}` : ' (non programmée)'}</div>}
+          </Card>
+        )
+      })}</div> : <Card><Empty icon="gauge" title="Aucun équipage PEQ au planning">Saisissez des séances au format « PEQ 35 FBS 2 ».</Empty></Card>}
+    </>
+  )
+}
+
+function SimImportSheet({ entries, onClose }: { entries: SimImportEntry[]; onClose: () => void }) {
+  const go = () => {
+    mutate((d) => {
+      const now = new Date().toISOString()
+      for (const e of entries) {
+        if (d.simSessions.some((s) => !s.deleted && s.date === e.day && s.slot === e.slot && s.code === e.code.raw)) continue
+        const sl = DEFAULT_SLOTS.find((x) => x.id === e.slot)
+        d.simSessions.push({ id: uid(), createdAt: now, updatedAt: now, date: e.day, slot: e.slot, start: sl?.start ?? null, end: sl?.end ?? null, instructor: e.instructor ?? '', code: e.code.raw, kind: e.code.kind,
+          crewNumber: e.code.crewNumber, lesson: e.code.lesson, participants: e.code.participants, simulator: '', site: '', status: 'SCHEDULED', reason: '', history: [{ at: now, text: 'Importée depuis un planning CSV' }] })
+      }
+    }, { entityType: 'simSessions', action: 'Import', detail: `${entries.length} séance(s) importée(s)` })
+    onClose(); toast(`${entries.length} séance(s) importée(s)`)
+  }
+  return (
+    <Sheet title="Import du planning simulateur" onClose={onClose} wide>
+      <p class="small muted" style={{ marginBottom: '10px' }}>Format : une ligne par jour (jour ; date ; instructeur S1 ; S2…) suivie d'une ligne avec les séances. Vérifiez avant d'importer — les doublons exacts sont ignorés.</p>
+      {entries.length ? <div class="table-wrap" style={{ maxHeight: '50dvh' }}><table class="table"><thead><tr><th>Date</th><th>Créneau</th><th>Séance</th><th>Type</th><th>Instructeur</th></tr></thead>
+        <tbody>{entries.map((e) => <tr><td>{frShort(e.day)}</td><td>S{e.slot}</td><td>{e.code.raw}</td><td>{SIM_KIND_LABEL[e.code.kind]}</td><td>{e.instructor}</td></tr>)}</tbody></table></div> : <Empty icon="upload" title="Aucune séance reconnue dans ce fichier" />}
+      <div class="row" style={{ justifyContent: 'flex-end', marginTop: '14px' }}><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" disabled={!entries.length} onClick={go}>Importer {entries.length} séance(s)</Btn></div>
+    </Sheet>
+  )
+}
+
+// --- Line Checks --------------------------------------------------------------------------------------
+
+export function LineChecks({ route }: { route: Route }) {
+  useStore()
+  const d = getData()
+  const t = today()
+  const [f, setF] = useState<string>(route.query.get('f') ?? 'all')
+  const [q, setQ] = useState(route.query.get('q') ?? '')
+  const [edit, setEdit] = useState<LineCheck | 'new' | null>(null)
+  const [imp, setImp] = useState<LineCheckImportRow[] | null>(null)
+  const rule = d.settings.lcRule
+  const rows = list('lineChecks')
+  const expiry = (l: LineCheck) => (rule.validatedByUser && l.lastCheck ? lcExpiry(rule, l.lastCheck) : null)
+  const soon = (l: LineCheck) => { const e = expiry(l); return !!e && daysBetween(t, e) <= 60 }
+  const filters: [string, string, (l: LineCheck) => boolean][] = [['all', 'Tous', () => true], ['A_PROG', 'À programmer', (l) => l.status === 'A_PROG'], ['PROG', 'Programmés', (l) => l.status === 'PROG'],
+    ['OK', 'Effectués', (l) => l.status === 'OK'], ['PP', 'À reprogrammer', (l) => l.status === 'PP'], ['LC_PAS', 'Documents non reçus', (l) => l.status === 'LC_PAS'], ['VERIF', 'À vérifier', (l) => l.status === 'VERIF'], ['soon', 'Échéances proches', soon]]
+  const fn = filters.find((x) => x[0] === f)?.[2] ?? (() => true)
+  const shown = rows.filter((l) => fn(l) && (!q || fold(l.name + ' ' + l.employeeNumber).includes(fold(q)))).sort((a, b) => a.name.localeCompare(b.name))
+  const exportCSV = () => {
+    const head = 'Nom;Matricule;Base;Population;Dernier LC;Date prévue;Statut;Observation;Échéance calculée'
+    const lines = rows.map((l) => [l.name, l.employeeNumber, l.base, l.population, l.lastCheck ?? '', l.plannedDate ?? '', LINE_CHECK_STATUS[l.status].label, l.observation, expiry(l) ?? ''].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';'))
+    downloadBlob(new Blob(['﻿' + [head, ...lines].join('\n')], { type: 'text/csv' }), 'line-checks.csv')
+  }
+  return (
+    <div class="page">
+      <div class="page-head">
+        <h1>Line Checks</h1>
+        <div class="row wrap"><Btn icon="upload" onClick={() => csvPick((x) => setImp(parseLineCheckCSV(x, t)))}>Importer CSV</Btn><Btn icon="download" kind="ghost" title="Exporter CSV" onClick={exportCSV} /><Btn kind="primary" icon="plus" onClick={() => setEdit('new')}>Pilote</Btn></div>
+      </div>
+      {!rule.validatedByUser ? (
+        <Notice tone="orange" icon="doc">Échéance calculée <strong>désactivée</strong> : la règle « fin du mois du contrôle + {rule.validityMonths} mois ; renouvellement dans les {rule.renewalWindowMonths} derniers mois » ({rule.source}) doit être validée par vous selon le document officiel en vigueur. <a href="#/parametres?s=rules">Vérifier et valider la règle</a></Notice>
+      ) : <Notice tone="green" icon="check">Échéances calculées selon la règle validée par vous ({rule.source}).</Notice>}
+      <div class="grid tight" style={{ margin: '14px 0' }}>
+        {(Object.keys(LINE_CHECK_STATUS) as LineCheckStatus[]).map((s) => <button class="card flat clickable stat" style={{ textAlign: 'left' }} onClick={() => setF(s)} aria-label={`${LINE_CHECK_STATUS[s].label} : ${rows.filter((l) => l.status === s).length}`}>
+          <span class="v" style={{ fontSize: '1.5rem' }}>{rows.filter((l) => l.status === s).length}</span><span class="l"><Badge tone={LINE_CHECK_STATUS[s].tone} icon={LINE_CHECK_STATUS[s].icon}>{LINE_CHECK_STATUS[s].label}</Badge></span></button>)}
+      </div>
+      <div class="row wrap" style={{ marginBottom: '10px' }}>
+        <div style={{ minWidth: '200px' }} class="grow"><TextInput value={q} onInput={setQ} placeholder="Nom ou matricule…" /></div>
+        <div class="row wrap" style={{ gap: '4px' }}>{filters.map(([k, l]) => <button class={`chip ${f === k ? 'on' : ''}`} style={{ '--c': 'var(--accent)' } as JSX.CSSProperties} onClick={() => setF(k)}>{l}</button>)}</div>
+      </div>
+      {shown.length ? <div class="table-wrap"><table class="table">
+        <thead><tr><th>Pilote</th><th>Pop.</th><th>Dernier contrôle</th><th>Prochain (calculé)</th><th>Date programmée</th><th>Contrôleur</th><th>Document</th><th>Statut</th><th>Commentaires</th></tr></thead>
+        <tbody>{shown.map((l) => { const e = expiry(l); return (
+          <tr class="clickable" onClick={() => setEdit(l)}>
+            <td><strong>{l.name}</strong> <DemoBadge on={l.isDemo} />{l.employeeNumber && <div class="xs muted">{l.employeeNumber}</div>}</td><td>{l.population}</td>
+            <td>{l.lastCheck ? frShort(l.lastCheck) : '—'}</td>
+            <td>{e ? <span style={{ color: daysBetween(t, e) < 0 ? 'var(--red)' : daysBetween(t, e) <= 60 ? 'var(--orange)' : undefined }}>{frShort(e)}{daysBetween(t, e) < 0 ? ' ⚠ dépassée' : daysBetween(t, e) <= 60 ? ' ⏳' : ''}</span> : <span class="muted">—</span>}</td>
+            <td>{l.plannedDate ? frShort(l.plannedDate) : '—'}</td><td>{l.checker}</td><td>{l.documentReceived ? '✓ reçu' : '—'}</td>
+            <td><Badge tone={LINE_CHECK_STATUS[l.status].tone} icon={LINE_CHECK_STATUS[l.status].icon}>{LINE_CHECK_STATUS[l.status].label}</Badge></td><td class="small">{l.observation}</td>
+          </tr>) })}</tbody>
+      </table></div> : <Card><Empty icon="seal" title="Aucun pilote dans cette liste">Importez votre tableau (CSV exporté depuis Numbers/Excel) ou ajoutez un pilote.</Empty></Card>}
+      <p class="xs muted" style={{ marginTop: '8px' }}>Codes : OK = effectué · date seule = programmé · PP = à reprogrammer · « LC pas » = Line Check non reçu. Les échéances réglementaires doivent être validées selon les documents officiels applicables.</p>
+      {edit && <LineCheckSheet l={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+      {imp && <LineCheckImport rows={imp} onClose={() => setImp(null)} />}
+    </div>
+  )
+}
+
+function LineCheckSheet({ l, onClose }: { l: LineCheck | null; onClose: () => void }) {
+  const [x, setX] = useState<LineCheck>(() => l ? { ...l } : { id: '', createdAt: '', updatedAt: '', name: '', employeeNumber: '', base: '', population: 'CDB', lastCheck: null, plannedDate: null, status: 'A_PROG', observation: '', checker: '', documentReceived: false, history: [] })
+  const set = (p: Partial<LineCheck>) => setX({ ...x, ...p })
+  const save = () => {
+    const stamp = new Date().toISOString()
+    if (l) {
+      const hist = [...l.history]
+      if (l.status !== x.status) hist.push({ at: stamp, text: `Statut : ${LINE_CHECK_STATUS[l.status].label} → ${LINE_CHECK_STATUS[x.status].label}` })
+      update('lineChecks', l.id, { ...x, history: hist }, `Line Check modifié : ${x.name}`)
+    } else { const { id: _i, createdAt: _c, updatedAt: _u, ...rest } = x; create('lineChecks', { ...rest, history: [{ at: stamp, text: 'Ajouté' }] }) }
+    onClose()
+  }
+  return (
+    <Sheet title={l ? x.name : 'Nouveau pilote'} onClose={onClose}>
+      <div class="form">
+        <Field label="Nom"><TextInput value={x.name} onInput={(v) => set({ name: v })} autoFocus /></Field>
+        <Field label="Matricule (facultatif)"><TextInput value={x.employeeNumber} onInput={(v) => set({ employeeNumber: v })} /></Field>
+        <Field label="Base"><TextInput value={x.base} onInput={(v) => set({ base: v })} /></Field>
+        <Field label="Population"><Select value={x.population} options={[['CDB', 'CDB'], ['FO', 'FO']]} onChange={(v) => set({ population: v ?? 'CDB' })} /></Field>
+        <Field label="Dernier contrôle effectué"><TextInput type="date" value={x.lastCheck} onInput={(v) => set({ lastCheck: v || null })} /></Field>
+        <Field label="Date programmée"><TextInput type="date" value={x.plannedDate} onInput={(v) => set({ plannedDate: v || null })} /></Field>
+        <Field label="Statut"><Select value={x.status} options={Object.entries(LINE_CHECK_STATUS).map(([k, v]) => [k, v.label]) as [LineCheckStatus, string][]} onChange={(v) => set({ status: v ?? 'A_PROG' })} /></Field>
+        <Field label="Instructeur / contrôleur"><TextInput value={x.checker} onInput={(v) => set({ checker: v })} /></Field>
+        <div class="full"><Check checked={x.documentReceived} onChange={(v) => set({ documentReceived: v, status: v && x.status === 'LC_PAS' ? 'OK' : x.status })} label="Document reçu" /></div>
+        <Field label="Commentaires" full><TextArea value={x.observation} onInput={(v) => set({ observation: v })} rows={2} /></Field>
+      </div>
+      <div class="row between" style={{ marginTop: '16px' }}>
+        {l ? <Btn kind="danger" icon="trash" onClick={() => { if (confirmAction('Supprimer ce pilote du suivi ?')) { remove('lineChecks', l.id); onClose() } }}>Supprimer</Btn> : <span />}
+        <div class="row"><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={save} disabled={!x.name.trim()}>Enregistrer</Btn></div>
+      </div>
+    </Sheet>
+  )
+}
+
+function LineCheckImport({ rows, onClose }: { rows: LineCheckImportRow[]; onClose: () => void }) {
+  const [mode, setMode] = useState<'merge' | 'add'>('merge')
+  const go = () => {
+    let added = 0, updated = 0
+    mutate((d) => {
+      const now = new Date().toISOString()
+      for (const r of rows) {
+        const ex = mode === 'merge' ? d.lineChecks.find((l) => !l.deleted && fold(l.name) === fold(r.name) && l.population === r.population) : undefined
+        const fields = { name: r.name, employeeNumber: r.employeeNumber ?? '', base: r.base ?? '', population: r.population, lastCheck: r.lastCheck, plannedDate: r.plannedDate, status: r.status, observation: [r.observation, ...r.warnings].filter(Boolean).join(' · ') }
+        if (ex) { Object.assign(ex, fields, { updatedAt: now, history: [...ex.history, { at: now, text: 'Mis à jour par import CSV' }] }); updated++ }
+        else { d.lineChecks.push({ id: uid(), createdAt: now, updatedAt: now, ...fields, checker: '', documentReceived: r.status === 'OK', history: [{ at: now, text: 'Importé depuis CSV' }] }); added++ }
+      }
+    }, { entityType: 'lineChecks', action: 'Import', detail: `Import Line Checks : ${rows.length} ligne(s)` })
+    onClose(); toast(`${added} ajouté(s), ${updated} mis à jour`)
+  }
+  return (
+    <Sheet title="Import du tableau Line Checks" onClose={onClose} wide>
+      <p class="small muted">Colonnes attendues : N° ; Matricule ; Nom ; Base ; Dernier LC ; Date prévue ; Statut ; Observation ; Population. Dates au format JJ.MM.AA. Le fichier est lu <strong>sur cet appareil</strong> uniquement.</p>
+      <div class="row" style={{ margin: '10px 0' }}><Seg value={mode} options={[['merge', 'Mettre à jour les pilotes existants'], ['add', 'Tout ajouter']]} onChange={setMode} /></div>
+      {rows.length ? <div class="table-wrap" style={{ maxHeight: '50dvh' }}><table class="table"><thead><tr><th>Nom</th><th>Pop.</th><th>Dernier LC</th><th>Prévu</th><th>Statut</th><th>Remarques</th></tr></thead>
+        <tbody>{rows.map((r) => <tr><td>{r.name}</td><td>{r.population}</td><td>{r.lastCheck ? frShort(r.lastCheck) : '—'}</td><td>{r.plannedDate ? frShort(r.plannedDate) : '—'}</td><td><Badge tone={LINE_CHECK_STATUS[r.status].tone}>{LINE_CHECK_STATUS[r.status].label}</Badge></td><td class="xs" style={{ color: r.warnings.length ? 'var(--orange)' : undefined }}>{r.warnings.join(' ')}</td></tr>)}</tbody></table></div> : <Empty icon="upload" title="Aucune ligne reconnue" />}
+      <div class="row" style={{ justifyContent: 'flex-end', marginTop: '14px' }}><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" disabled={!rows.length} onClick={go}>Importer {rows.length} ligne(s)</Btn></div>
+    </Sheet>
+  )
+}
+
+// --- Suivis : instruction en ligne, instruction PL, vols d'évaluation ---------------------------------------
+
+const TRACK_TITLE: Record<TrackType, [string, string, string]> = { LINE: ['Instruction en ligne', 'plane', 'vol'], PL: ['Instruction PL', 'shield', 'étape'], EVAL: ["Vols d'évaluation", 'checklist', 'vol'] }
+const STEP_STATUS: Record<'TODO' | 'PLANNED' | 'DONE' | 'CANCELLED', [string, 'grey' | 'blue' | 'green' | 'red', string]> = { TODO: ['À programmer', 'grey', '○'], PLANNED: ['Programmé', 'blue', '◷'], DONE: ['Effectué', 'green', '✓'], CANCELLED: ['Annulé', 'red', '✕'] }
+
+export function Tracks({ type }: { type: TrackType }) {
+  useStore()
+  const [st, setSt] = useState<'ACTIVE' | 'all'>('ACTIVE')
+  const items = list('tracks').filter((t) => t.type === type && (st === 'all' || t.status === 'ACTIVE'))
+  const [title, icon, unit] = TRACK_TITLE[type]
+  const add = () => {
+    const total = type === 'EVAL' ? getData().settings.evaluationFlightsTotal : type === 'LINE' ? 10 : 6
+    const x = create('tracks', { type, person: '', program: '', startDate: today(), instructor: '', total, steps: Array.from({ length: total }, (_, k) => ({ n: k + 1, date: null, instructor: '', status: 'TODO' as const, comment: '' })), difficulties: '', bilan: '', status: 'ACTIVE' })
+    navigate(`/suivi/${type.toLowerCase()}/${x.id}`)
+  }
+  return (
+    <div class="page">
+      <div class="page-head"><h1>{title}</h1><div class="row"><Seg value={st} options={[['ACTIVE', 'En cours'], ['all', 'Tous']]} onChange={setSt} /><Btn kind="primary" icon="plus" onClick={add}>Nouveau suivi</Btn></div></div>
+      {type === 'PL' && <p class="small muted" style={{ marginBottom: '10px' }}>Terminologie interne conservée. Les objectifs de suivi se configurent selon le programme applicable.</p>}
+      {items.length ? <div class="grid">{items.map((t) => {
+        const done = t.steps.filter((s) => s.status === 'DONE').length
+        const next = t.steps.find((s) => s.status === 'PLANNED')
+        return (
+          <Card onClick={() => navigate(`/suivi/${type.toLowerCase()}/${t.id}`)}>
+            <div class="row between"><strong><Icon name={icon} size={16} /> {t.person || 'Pilote non renseigné'}</strong><DemoBadge on={t.isDemo} /></div>
+            <div class="small muted" style={{ margin: '4px 0 10px' }}>{t.program || 'Programme non renseigné'}{t.instructor ? ` · ${t.instructor}` : ''}</div>
+            <Progress value={done} total={t.total} label={`${unit}s effectué${unit === 'étape' ? 'e' : ''}s`} />
+            <div class="row" style={{ gap: '4px', marginTop: '8px' }}>{t.steps.map((s) => <span title={`${unit} ${s.n} : ${STEP_STATUS[s.status][0]}`} style={{ width: '22px', height: '22px', borderRadius: '6px', display: 'grid', placeItems: 'center', fontSize: '.7rem', background: `color-mix(in srgb, var(--${STEP_STATUS[s.status][1] === 'grey' ? 'grey' : STEP_STATUS[s.status][1]}) 20%, transparent)` }}>{STEP_STATUS[s.status][2]}</span>)}</div>
+            {next && <div class="xs muted" style={{ marginTop: '6px' }}>Prochain : {unit} {next.n}{next.date ? ` le ${frShort(next.date)}` : ''}</div>}
+            {t.status !== 'ACTIVE' && <Badge tone="grey">{t.status === 'FINISHED' ? 'Suivi terminé' : t.status === 'PAUSED' ? 'En pause' : 'Annulé'}</Badge>}
+          </Card>
+        )
+      })}</div> : <Card><Empty icon={icon} title="Aucun suivi">Créez un suivi individuel ou validez un mémo qui en mentionne un.</Empty></Card>}
+      <p class="xs muted" style={{ marginTop: '10px' }}>Outil de suivi personnel : l'application ne déclare jamais un pilote apte ou qualifié sur la base du nombre de {unit}s renseignés.</p>
+    </div>
+  )
+}
+
+export function TrackDetail({ id }: { id: string }) {
+  useStore()
+  const t = byId('tracks', id)
+  if (!t) return <div class="page"><Empty title="Suivi introuvable" /></div>
+  const [title, icon, unit] = TRACK_TITLE[t.type]
+  const set = (p: Partial<Track>) => update('tracks', t.id, p)
+  const setStep = (k: number, p: Partial<Track['steps'][number]>) => set({ steps: t.steps.map((s, j) => (j === k ? { ...s, ...p } : s)) })
+  const resize = (n: number) => { if (n < 1 || n > 40) return; set({ total: n, steps: n > t.steps.length ? [...t.steps, ...Array.from({ length: n - t.steps.length }, (_, k) => ({ n: t.steps.length + k + 1, date: null, instructor: '', status: 'TODO' as const, comment: '' }))] : t.steps.slice(0, n) }) }
+  const done = t.steps.filter((s) => s.status === 'DONE').length
+  return (
+    <div class="page" style={{ maxWidth: '1000px' }}>
+      <div class="page-head"><div class="row"><Btn icon="back" kind="ghost" title="Retour" onClick={() => history.back()} /><h1>{t.person || 'Nouveau suivi'}</h1><DemoBadge on={t.isDemo} /></div><span class="small muted"><Icon name={icon} size={16} /> {title}</span></div>
+      <div class="col gap4">
+        <Card>
+          <div class="form">
+            <Field label="Pilote concerné"><TextInput value={t.person} onInput={(v) => set({ person: v })} /></Field>
+            <Field label="Programme applicable"><TextInput value={t.program} onInput={(v) => set({ program: v })} /></Field>
+            <Field label="Date de début"><TextInput type="date" value={t.startDate} onInput={(v) => set({ startDate: v || null })} /></Field>
+            <Field label="Instructeur"><TextInput value={t.instructor} onInput={(v) => set({ instructor: v })} /></Field>
+            <Field label={`Nombre de ${unit}s requis (selon le programme)`}><TextInput type="number" min={1} max={40} value={t.total} onInput={(v) => resize(Number(v))} /></Field>
+            <Field label="Statut du suivi"><Select value={t.status} options={[['ACTIVE', 'En cours'], ['PAUSED', 'En pause'], ['FINISHED', 'Suivi terminé'], ['CANCELLED', 'Annulé']]} onChange={(v) => set({ status: v ?? 'ACTIVE' })} /></Field>
+          </div>
+          <div style={{ marginTop: '14px' }}><Progress value={done} total={t.total} label="Progression déclarée" /></div>
+        </Card>
+        <Card title={`${unit[0].toUpperCase() + unit.slice(1)}s`} icon="list">
+          <div class="table-wrap"><table class="table">
+            <thead><tr><th>N°</th><th>Date</th><th>Instructeur / évaluateur</th><th>Statut</th><th>Commentaires</th></tr></thead>
+            <tbody>{t.steps.map((s, k) => (
+              <tr>
+                <td><strong>{s.n}</strong></td>
+                <td><input class="input" type="date" value={s.date ?? ''} onChange={(e) => setStep(k, { date: (e.target as HTMLInputElement).value || null, status: s.status === 'TODO' && (e.target as HTMLInputElement).value ? 'PLANNED' : s.status })} /></td>
+                <td><input class="input" value={s.instructor} onChange={(e) => setStep(k, { instructor: (e.target as HTMLInputElement).value })} /></td>
+                <td><select class="input" value={s.status} onChange={(e) => setStep(k, { status: (e.target as HTMLSelectElement).value as typeof s.status })}>{Object.entries(STEP_STATUS).map(([v, [l]]) => <option value={v}>{l}</option>)}</select></td>
+                <td><input class="input" value={s.comment} onChange={(e) => setStep(k, { comment: (e.target as HTMLInputElement).value })} /></td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        </Card>
+        <div class="grid">
+          <Card title="Difficultés signalées" icon="alert"><TextArea value={t.difficulties} onInput={(v) => set({ difficulties: v })} rows={4} /></Card>
+          <Card title="Bilan" icon="note"><TextArea value={t.bilan} onInput={(v) => set({ bilan: v })} rows={4} /></Card>
+        </div>
+        <div class="row between">
+          <Btn kind="danger" icon="trash" onClick={() => { if (confirmAction('Supprimer ce suivi ?')) { remove('tracks', t.id); history.back() } }}>Supprimer</Btn>
+          <Btn icon="plus" onClick={() => openSheet({ type: 'task', preset: { title: `Programmer le prochain ${unit} – ${t.person}`, person: t.person } })}>Action à suivre</Btn>
+        </div>
+        <Notice icon="shield">Suivi personnel. Aucune aptitude ni qualification n'est déduite automatiquement de cette progression.</Notice>
+      </div>
+    </div>
+  )
+}
+
+// --- Cours au sol -------------------------------------------------------------------------------------------------
+
+const COURSE_STATUS: Record<CourseStatus, [string, 'grey' | 'blue' | 'violet' | 'green' | 'red' | 'orange']> = { TO_SCHEDULE: ['À programmer', 'grey'], SCHEDULED: ['Programmé', 'blue'], PREPARING: ['En préparation', 'violet'], CONFIRMED: ['Confirmé', 'green'], DONE: ['Effectué', 'green'], CANCELLED: ['Annulé', 'grey'], POSTPONED: ['Reporté', 'orange'] }
+
+export function Courses() {
+  useStore()
+  const d = getData()
+  const [edit, setEdit] = useState<GroundCourse | 'new' | null>(null)
+  const items = list('courses').sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'))
+  return (
+    <div class="page">
+      <div class="page-head"><h1>Cours au sol</h1><Btn kind="primary" icon="plus" onClick={() => setEdit('new')}>Nouveau cours</Btn></div>
+      {items.length ? <div class="grid">{items.map((c) => {
+        const done = c.checklist.filter((x) => x.done).length
+        return (
+          <Card onClick={() => setEdit(c)}>
+            <div class="row between"><strong>{c.title} <DemoBadge on={c.isDemo} /></strong><Badge tone={COURSE_STATUS[c.status][1]}>{COURSE_STATUS[c.status][0]}</Badge></div>
+            <div class="small muted" style={{ margin: '4px 0 8px' }}>{c.type}{c.date ? ` · ${fmtDayNice(c.date)}` : ''}{c.time ? ` · ${c.time}` : ''}{c.location ? ` · ${c.location}` : ''}</div>
+            {c.checklist.length > 0 && <Progress value={done} total={c.checklist.length} label="Organisation" />}
+            {c.instructor ? <div class="xs muted" style={{ marginTop: '6px' }}>Instructeur : {c.instructor}</div> : <div class="xs" style={{ marginTop: '6px', color: 'var(--orange)' }}>Instructeur non confirmé</div>}
+          </Card>
+        )
+      })}</div> : <Card><Empty icon="cap" title="Aucun cours au sol" /></Card>}
+      <p class="xs muted" style={{ marginTop: '10px' }}>Les checklists sont des aides à l'organisation, pas des exigences réglementaires. Modèle modifiable dans Paramètres. ({d.settings.groundChecklistTemplate.length} éléments)</p>
+      {edit && <CourseSheet c={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+    </div>
+  )
+}
+
+function CourseSheet({ c, onClose }: { c: GroundCourse | null; onClose: () => void }) {
+  const tpl = getData().settings.groundChecklistTemplate
+  const [x, setX] = useState<GroundCourse>(() => c ? { ...c } : { id: '', createdAt: '', updatedAt: '', title: '', type: 'CRM', date: null, time: null, durationH: null, instructor: '', participants: '', location: '', status: 'TO_SCHEDULE', checklist: tpl.map((t) => ({ id: uid(), title: t, done: false })), notes: '' })
+  const [item, setItem] = useState('')
+  const set = (p: Partial<GroundCourse>) => setX({ ...x, ...p })
+  const save = () => {
+    if (c) update('courses', c.id, x, `Cours modifié : ${x.title}`)
+    else { const { id: _i, createdAt: _c, updatedAt: _u, ...rest } = x; create('courses', rest); if (x.date) create('events', { title: x.title, kind: 'GROUND_COURSE', category: 'COURS_SOL', date: x.date, startTime: x.time, endTime: null, location: x.location, status: 'PLANNED', caseId: null, person: null, notes: '', recurrence: 'NONE' }) }
+    onClose()
+  }
+  const types = getData().categories.find((y) => y.code === 'COURS_SOL')?.subcategories ?? []
+  return (
+    <Sheet title={c ? x.title : 'Nouveau cours au sol'} onClose={onClose} wide>
+      <div class="form">
+        <Field label="Intitulé"><TextInput value={x.title} onInput={(v) => set({ title: v })} autoFocus /></Field>
+        <Field label="Type de formation"><Select value={x.type} options={types.map((t) => [t, t] as [string, string])} onChange={(v) => set({ type: v ?? '' })} /></Field>
+        <Field label="Date"><TextInput type="date" value={x.date} onInput={(v) => set({ date: v || null })} /></Field>
+        <Field label="Heure"><TextInput type="time" value={x.time} onInput={(v) => set({ time: v || null })} /></Field>
+        <Field label="Durée (h)"><TextInput type="number" value={x.durationH} onInput={(v) => set({ durationH: v ? Number(v) : null })} /></Field>
+        <Field label="Instructeur"><TextInput value={x.instructor} onInput={(v) => set({ instructor: v })} /></Field>
+        <Field label="Lieu"><TextInput value={x.location} onInput={(v) => set({ location: v })} /></Field>
+        <Field label="Statut"><Select value={x.status} options={Object.entries(COURSE_STATUS).map(([k, v]) => [k, v[0]]) as [CourseStatus, string][]} onChange={(v) => set({ status: v ?? 'TO_SCHEDULE' })} /></Field>
+        <Field label="Participants" full><TextArea value={x.participants} onInput={(v) => set({ participants: v })} rows={2} /></Field>
+        <div class="full col">
+          <span class="small" style={{ fontWeight: 600 }}>Checklist d'organisation</span>
+          {x.checklist.map((it, k) => <div class="row"><Check checked={it.done} onChange={(v) => set({ checklist: x.checklist.map((y, j) => (j === k ? { ...y, done: v } : y)) })} label={it.title} /><Btn sm kind="ghost" icon="x" title="Retirer" onClick={() => set({ checklist: x.checklist.filter((_, j) => j !== k) })} /></div>)}
+          <form class="row" onSubmit={(e) => { e.preventDefault(); if (item.trim()) { set({ checklist: [...x.checklist, { id: uid(), title: item.trim(), done: false }] }); setItem('') } }}><div class="grow"><TextInput value={item} onInput={setItem} placeholder="Ajouter un élément" /></div><Btn icon="plus" type="submit" title="Ajouter" /></form>
+        </div>
+        <Field label="Notes / documents" full><TextArea value={x.notes} onInput={(v) => set({ notes: v })} rows={2} /></Field>
+      </div>
+      <div class="row between" style={{ marginTop: '16px' }}>
+        {c ? <Btn kind="danger" icon="trash" onClick={() => { if (confirmAction('Supprimer ce cours ?')) { remove('courses', c.id); onClose() } }}>Supprimer</Btn> : <span />}
+        <div class="row"><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={save} disabled={!x.title.trim()}>Enregistrer</Btn></div>
+      </div>
+    </Sheet>
+  )
+}
+
+// --- Personnel -----------------------------------------------------------------------------------------------------
+
+export function People() {
+  useStore()
+  const [q, setQ] = useState('')
+  const people = list('people').filter((p) => !q || fold(`${p.firstName} ${p.lastName} ${p.employeeNumber} ${p.tags.join(' ')}`).includes(fold(q))).sort((a, b) => a.lastName.localeCompare(b.lastName))
+  const dups = similarPeople(list('people'))
+  return (
+    <div class="page">
+      <div class="page-head"><h1>Personnel</h1><Btn kind="primary" icon="plus" onClick={() => openSheet({ type: 'person' })}>Nouvelle fiche</Btn></div>
+      {dups.length > 0 && <Notice tone="orange" icon="people">Doublons possibles (à vérifier, jamais fusionnés automatiquement) : {dups.map(([a, b]) => `${a.lastName} / ${b.lastName}`).join(' · ')}</Notice>}
+      <div style={{ margin: '12px 0' }}><TextInput value={q} onInput={setQ} placeholder="Rechercher un nom, une étiquette…" /></div>
+      <Card>{people.length ? <div class="list">{people.map((p) => <Row icon="person" title={<>{p.rank} {p.lastName} {p.firstName} <DemoBadge on={p.isDemo} /></>} subtitle={<>{p.role && <span>{p.role}</span>}{p.tags.map((x) => <Badge tone="violet">{x}</Badge>)}</>} onClick={() => navigate(`/personnel/${p.id}`)} />)}</div> : <Empty icon="person" title="Aucune fiche" />}</Card>
+    </div>
+  )
+}
+
+export function PersonDetail({ id }: { id: string }) {
+  useStore()
+  const p = byId('people', id)
+  const [fix, setFix] = useState('')
+  if (!p) return <div class="page"><Empty title="Fiche introuvable" /></div>
+  const key = fold(p.lastName)
+  const mentions = (s: string) => fold(s).includes(key)
+  const cases = list('cases').filter((c) => c.people.some(mentions) || mentions(c.title))
+  const tasks = list('tasks').filter((t) => (t.person && mentions(t.person)) || mentions(t.title))
+  const notes = list('notes').filter((n) => (n.person && mentions(n.person)) || mentions(n.content))
+  const memos = list('memos').filter((m) => mentions(m.rawTranscript + ' ' + m.correctedTranscript))
+  const tracks = list('tracks').filter((t) => mentions(t.person))
+  const lcs = list('lineChecks').filter((l) => mentions(l.name))
+  const sims = list('simSessions').filter((s) => s.participants.some(mentions) || mentions(s.code))
+  const follow = list('followUps').filter((f) => mentions(f.subject))
+  const rename = () => {
+    const to = fix.trim()
+    if (!to || !confirmAction(`Remplacer « ${p.lastName} » par « ${to} » dans les dossiers, tâches et suivis liés ? (Les transcriptions originales ne sont pas modifiées.)`)) return
+    const re = new RegExp(p.lastName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+    mutate((d) => {
+      for (const c of d.cases) if (cases.some((x) => x.id === c.id)) { c.people = c.people.map((x) => x.replace(re, to)); c.title = c.title.replace(re, to) }
+      for (const t of d.tasks) if (tasks.some((x) => x.id === t.id)) { t.title = t.title.replace(re, to); if (t.person) t.person = t.person.replace(re, to) }
+      for (const t of d.tracks) if (tracks.some((x) => x.id === t.id)) t.person = t.person.replace(re, to)
+      const me = d.people.find((x) => x.id === p.id); if (me) me.lastName = to
+    }, { entityType: 'people', entityId: p.id, action: 'Correction', detail: `Nom corrigé : ${p.lastName} → ${to}` })
+    setFix('')
+  }
+  const Section = ({ title, icon, children, n }: { title: string; icon: string; n: number; children: JSX.Element[] }) => n ? <Card title={`${title} (${n})`} icon={icon}><div class="list">{children}</div></Card> : null
+  return (
+    <div class="page" style={{ maxWidth: '1000px' }}>
+      <div class="page-head"><div class="row"><Btn icon="back" kind="ghost" title="Retour" onClick={() => history.back()} /><h1>{p.rank} {p.firstName} {p.lastName}</h1><DemoBadge on={p.isDemo} /></div><Btn icon="edit" onClick={() => openSheet({ type: 'person', id: p.id })}>Modifier</Btn></div>
+      <div class="col gap4">
+        <Card>
+          <div class="row wrap">{p.role && <Badge tone="blue">{p.role}</Badge>}{p.aircraftType && <Badge tone="grey">{p.aircraftType}</Badge>}{p.employeeNumber && <Badge tone="grey">Matricule {p.employeeNumber}</Badge>}{p.tags.map((x) => <Badge tone="violet">{x}</Badge>)}</div>
+          {p.contact && <p class="small" style={{ marginTop: '8px' }}>{p.contact}</p>}
+          {p.notes && <p class="small muted" style={{ marginTop: '8px', whiteSpace: 'pre-wrap' }}>{p.notes}</p>}
+          <form class="row" style={{ marginTop: '12px' }} onSubmit={(e) => { e.preventDefault(); rename() }}><div class="grow"><TextInput value={fix} onInput={setFix} placeholder="Nom mal reconnu ? Saisir la bonne orthographe…" /></div><Btn type="submit" disabled={!fix.trim()}>Corriger</Btn></form>
+        </Card>
+        <Section title="Dossiers" icon="folder" n={cases.length}>{cases.map((c) => <Row icon="folder" color={category(c.category)?.color} title={c.title} subtitle={<CaseStatusBadge s={c.status} />} onClick={() => navigate(`/dossiers/${c.id}`)} />)}</Section>
+        <Section title="Tâches" icon="checkbox" n={tasks.length}>{tasks.map((t) => <Row icon="checkbox" title={t.title} subtitle={<PriorityBadge p={t.priority} />} onClick={() => openSheet({ type: 'task', id: t.id })} />)}</Section>
+        <Section title="Suivis de formation" icon="route" n={tracks.length}>{tracks.map((t) => <Row icon="route" title={TRACK_TITLE[t.type][0]} subtitle={`${t.steps.filter((s) => s.status === 'DONE').length}/${t.total}`} onClick={() => navigate(`/suivi/${t.type.toLowerCase()}/${t.id}`)} />)}</Section>
+        <Section title="Line Checks" icon="seal" n={lcs.length}>{lcs.map((l) => <Row icon="seal" title={l.name} subtitle={<Badge tone={LINE_CHECK_STATUS[l.status].tone}>{LINE_CHECK_STATUS[l.status].label}</Badge>} onClick={() => navigate(`/line-checks?q=${encodeURIComponent(l.name)}`)} />)}</Section>
+        <Section title="Séances simulateur" icon="gauge" n={sims.length}>{sims.map((s) => <Row icon="gauge" title={s.code} subtitle={frShort(s.date)} onClick={() => navigate(`/simulateur?d=${s.date}`)} />)}</Section>
+        <Section title="Demandes" icon="reply" n={follow.length}>{follow.map((f) => <Row icon="reply" title={f.subject} onClick={() => navigate('/relances')} />)}</Section>
+        <Section title="Notes" icon="note" n={notes.length}>{notes.map((n) => <Row icon="note" title={n.title || 'Note'} onClick={() => navigate(`/notes/${n.id}`)} />)}</Section>
+        <Section title="Mémos" icon="mic" n={memos.length}>{memos.map((m) => <Row icon="mic" title={m.title} onClick={() => navigate(`/memos/${m.id}`)} />)}</Section>
+        {!cases.length && !tasks.length && !tracks.length && !lcs.length && !notes.length && !memos.length && <Card><Empty icon="person" title="Aucune information enregistrée pour cette personne" /></Card>}
+      </div>
+    </div>
+  )
+}
+
+// --- Projets ---------------------------------------------------------------------------------------------------------
+
+const PROJECT_STATUS: Record<ProjectStatus, string> = { IDEA: 'Idée', TODO: 'À lancer', IN_PROGRESS: 'En cours', WAITING: 'En attente de validation', DONE: 'Terminé' }
+
+export function Projects() {
+  useStore()
+  const [view, setView] = useState<'kanban' | 'timeline'>('kanban')
+  const [edit, setEdit] = useState<Project | 'new' | null>(null)
+  const [over, setOver] = useState<string | null>(null)
+  const ps = list('projects')
+  const pct = (p: Project) => (p.milestones.length ? Math.round((p.milestones.filter((m) => m.done).length / p.milestones.length) * 100) : p.status === 'DONE' ? 100 : 0)
+  return (
+    <div class="page">
+      <div class="page-head"><h1>Projets</h1><div class="row"><Seg value={view} options={[['kanban', 'Kanban'], ['timeline', 'Chronologie']]} onChange={setView} /><Btn kind="primary" icon="plus" onClick={() => setEdit('new')}>Projet</Btn></div></div>
+      {view === 'kanban' ? (
+        <div class="kanban">{(Object.keys(PROJECT_STATUS) as ProjectStatus[]).map((s) => (
+          <div class={`kcol ${over === s ? 'drop' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(s) }} onDragLeave={() => setOver(null)} onDrop={(e) => { setOver(null); const id = e.dataTransfer?.getData('text/plain'); if (id) update('projects', id, { status: s }, `Projet → ${PROJECT_STATUS[s]}`) }}>
+            <strong>{PROJECT_STATUS[s]} <span class="muted small">{ps.filter((p) => p.status === s).length}</span></strong>
+            {ps.filter((p) => p.status === s).map((p) => (
+              <div class="kcard" draggable onDragStart={(e) => e.dataTransfer?.setData('text/plain', p.id)} onClick={() => setEdit(p)}>
+                <div style={{ fontWeight: 600 }}>{p.title} <DemoBadge on={p.isDemo} /></div>
+                <div class="xs muted">{p.dueDate ? `Échéance ${frShort(p.dueDate)}` : 'Sans échéance'}</div>
+                <div class="progress" style={{ marginTop: '6px' }}><div style={{ width: `${pct(p)}%` }} /></div>
+                <span class="xs muted">{pct(p)} %</span>
+              </div>
+            ))}
+          </div>
+        ))}</div>
+      ) : (
+        <Card>{ps.length ? <div class="col gap3">{ps.slice().sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999')).map((p) => (
+          <div onClick={() => setEdit(p)} style={{ cursor: 'pointer' }}>
+            <div class="row between"><strong>{p.title}</strong><span class="small muted">{p.startDate ? frShort(p.startDate) : '?'} → {p.dueDate ? frShort(p.dueDate) : '?'}</span></div>
+            <div class="row" style={{ gap: '4px', marginTop: '6px', flexWrap: 'wrap' }}>{p.milestones.map((m) => <Badge tone={m.done ? 'green' : 'grey'} icon={m.done ? '✓' : '○'}>{m.title}{m.date ? ` · ${frShort(m.date)}` : ''}</Badge>)}</div>
+          </div>
+        ))}</div> : <Empty icon="hammer" title="Aucun projet" />}</Card>
+      )}
+      {edit && <ProjectSheet p={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+    </div>
+  )
+}
+
+function ProjectSheet({ p, onClose }: { p: Project | null; onClose: () => void }) {
+  const [x, setX] = useState<Project>(() => p ? { ...p } : { id: '', createdAt: '', updatedAt: '', title: '', objective: '', description: '', startDate: today(), dueDate: null, priority: 'NORMAL', status: 'TODO', milestones: [], people: '', validations: '', history: [] })
+  const [ms, setMs] = useState('')
+  const set = (y: Partial<Project>) => setX({ ...x, ...y })
+  const save = () => {
+    if (p) update('projects', p.id, { ...x, history: [...x.history, { at: new Date().toISOString(), text: 'Projet modifié' }] }, `Projet modifié : ${x.title}`)
+    else { const { id: _i, createdAt: _c, updatedAt: _u, ...rest } = x; create('projects', { ...rest, history: [{ at: new Date().toISOString(), text: 'Projet créé' }] }) }
+    onClose()
+  }
+  return (
+    <Sheet title={p ? x.title : 'Nouveau projet'} onClose={onClose} wide>
+      <div class="form">
+        <Field label="Titre" full><TextInput value={x.title} onInput={(v) => set({ title: v })} autoFocus /></Field>
+        <Field label="Objectif" full><TextInput value={x.objective} onInput={(v) => set({ objective: v })} /></Field>
+        <Field label="Début"><TextInput type="date" value={x.startDate} onInput={(v) => set({ startDate: v || null })} /></Field>
+        <Field label="Échéance"><TextInput type="date" value={x.dueDate} onInput={(v) => set({ dueDate: v || null })} /></Field>
+        <Field label="Priorité"><Select value={x.priority} options={Object.entries(PRIORITY).map(([k, v]) => [k, v.label]) as [Priority, string][]} onChange={(v) => set({ priority: v ?? 'NORMAL' })} /></Field>
+        <Field label="Statut"><Select value={x.status} options={Object.entries(PROJECT_STATUS) as [ProjectStatus, string][]} onChange={(v) => set({ status: v ?? 'TODO' })} /></Field>
+        <Field label="Personnes concernées"><TextInput value={x.people} onInput={(v) => set({ people: v })} /></Field>
+        <Field label="Validations attendues"><TextInput value={x.validations} onInput={(v) => set({ validations: v })} /></Field>
+        <Field label="Description" full><TextArea value={x.description} onInput={(v) => set({ description: v })} rows={3} /></Field>
+        <div class="full col">
+          <span class="small" style={{ fontWeight: 600 }}>Étapes</span>
+          {x.milestones.map((m, k) => (
+            <div class="row">
+              <Check checked={m.done} onChange={(v) => set({ milestones: x.milestones.map((y, j) => (j === k ? { ...y, done: v } : y)) })} label={m.title} />
+              <input class="input" type="date" style={{ width: '160px' }} value={m.date ?? ''} onChange={(e) => set({ milestones: x.milestones.map((y, j) => (j === k ? { ...y, date: (e.target as HTMLInputElement).value || null } : y)) })} aria-label="Date de l'étape" />
+              <Btn sm kind="ghost" icon="x" title="Retirer" onClick={() => set({ milestones: x.milestones.filter((_, j) => j !== k) })} />
+            </div>
+          ))}
+          <form class="row" onSubmit={(e) => { e.preventDefault(); if (ms.trim()) { set({ milestones: [...x.milestones, { id: uid(), title: ms.trim(), date: null, done: false }] }); setMs('') } }}><div class="grow"><TextInput value={ms} onInput={setMs} placeholder="Ajouter une étape" /></div><Btn icon="plus" type="submit" title="Ajouter" /></form>
+        </div>
+      </div>
+      {p && p.history.length > 0 && <details style={{ marginTop: '8px' }}><summary class="small">Historique</summary>{p.history.slice().reverse().map((h) => <div class="small">{fmtDateTime(h.at)} — {h.text}</div>)}</details>}
+      <div class="row between" style={{ marginTop: '16px' }}>
+        <div class="row">{p && <Btn kind="danger" icon="trash" onClick={() => { if (confirmAction('Supprimer ce projet ?')) { remove('projects', p.id); onClose() } }}>Supprimer</Btn>}{p && <Btn icon="plus" onClick={() => { onClose(); openSheet({ type: 'task', preset: { title: '', listName: `Projet : ${p.title}` } }) }}>Tâche</Btn>}</div>
+        <div class="row"><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={save} disabled={!x.title.trim()}>Enregistrer</Btn></div>
+      </div>
+    </Sheet>
+  )
+}
+
+export { useEffect }

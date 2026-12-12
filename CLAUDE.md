@@ -19,7 +19,14 @@ Application personnelle de gestion de la formation PNT (B737 NG/MAX) pour un che
 - Pas de contenu professionnel dans `print`/`os_log`.
 - Demander confirmation pour : confidentialité, envoi de données vers un service externe, coût financier, changement majeur d'architecture, exigence réglementaire, action irréversible.
 
-## Architecture (voir ARCHITECTURE.md)
+## Web-app (version principale, `web/`)
+- Preact + TypeScript + Vite, publiée sur GitHub Pages par `.github/workflows/web.yml`. L'utilisateur l'ouvre par un lien sur PC, iPad (géré par la compagnie, sans App Store) et iPhone.
+- Logique métier pure dans `web/src/core` (portage de `SectorOne.swiftpm/Core`), testée par Vitest (`npm test`). Toute règle métier nouvelle y va, avec tests.
+- Données : coffre chiffré local (`web/src/store`) — clé de données AES-GCM emballée par le mot de passe ET par la clé de secours ; rien n'est stocké en clair ; aucune donnée ne quitte l'appareil hors exports volontaires. Ne jamais ajouter de serveur, d'analytics ni d'appel réseau sans confirmation.
+- Synchronisation uniquement par fichier de sauvegarde chiffré (`.sectorone`), fusion par identifiant + `updatedAt`, suppressions en « pierres tombales ».
+- Vérifier chaque changement : `npm test`, `npm run build`, et un parcours Playwright (Chromium préinstallé).
+
+## Architecture native (archive, voir ARCHITECTURE.md)
 - `SectorOne.swiftpm/Core` : logique métier **pure Foundation** (pas de SwiftUI/SwiftData), testée par le `Package.swift` racine (`swift test`). Toute logique non-UI testable va ici, avec tests dans `Tests/`.
 - `SectorOne/` : app SwiftUI (MVVM léger via `@Observable`), SwiftData, services Apple.
 - Moteurs IA derrière `LanguageModelEngine` ; orchestration et validation dans `AnalysisPipeline`. Ajouter un fournisseur = un nouveau type conforme + une entrée dans `EngineFactory`.
