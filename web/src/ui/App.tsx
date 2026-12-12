@@ -12,6 +12,7 @@ import { getDraft } from '../services/audio'
 import { memosToProcess, openTasks, waitingFollowUps } from '../services/insights'
 import { ContextPanel } from './screens/Dashboard'
 import { Screen } from './screens'
+import { sideFor } from './photos'
 
 // --- Thème : appliqué sur <html>, mémorisé hors coffre (aucune donnée métier) ----------------
 
@@ -27,7 +28,7 @@ export function applyTheme(skin: string, appearance: string, effects: boolean) {
 
 function initialTheme() {
   try { const t = JSON.parse(localStorage.getItem('so-theme') ?? 'null'); if (t) return applyTheme(t.skin, t.appearance, t.effects) } catch { /* ignore */ }
-  applyTheme('neon', 'auto', true)
+  applyTheme('neon', 'dark', true)
 }
 initialTheme()
 
@@ -145,7 +146,7 @@ function PhoneShell({ route, onLock }: { route: Route; onLock: () => void }) {
 function CommandCenter({ route, onLock }: { route: Route; onLock: () => void }) {
   const d = getData()
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('so-collapsed') === '1')
-  const [panel, setPanel] = useState(() => localStorage.getItem('so-panel') !== '0')
+  const [panel, setPanel] = useState(() => localStorage.getItem('so-panel2') === '1')
   const [panelW, setPanelW] = useState(() => Number(localStorage.getItem('so-panel-w')) || 340)
   const [split, setSplit] = useState<string | null>(() => localStorage.getItem('so-split'))
   const [splitPct, setSplitPct] = useState(() => Number(localStorage.getItem('so-split-pct')) || 55)
@@ -186,8 +187,7 @@ function CommandCenter({ route, onLock }: { route: Route; onLock: () => void }) 
               <div class="navgroup">{g}</div>
               {SECTIONS.filter((s) => s.group === g && !hidden.has(s.id)).map((s) => (
                 <div class="row" style={{ gap: 0 }}>
-                  <button class={`navitem ${isActive(s.route) ? 'active' : ''}`} aria-current={isActive(s.route) ? 'page' : undefined} onClick={() => navigate(s.route)} title={collapsed ? s.label : undefined}
-                    onContextMenu={(e) => { e.preventDefault(); openSplit(s.route) }}>
+                  <button class={`navitem ${isActive(s.route) ? 'active' : ''}`} aria-current={isActive(s.route) ? 'page' : undefined} onClick={() => navigate(s.route)} title={collapsed ? s.label : undefined}>
                     <Icon name={s.icon} /><span>{s.label}</span>{counts[s.id] ? <span class="count">{counts[s.id]}</span> : null}
                   </button>
                 </div>
@@ -196,9 +196,10 @@ function CommandCenter({ route, onLock }: { route: Route; onLock: () => void }) 
           ))}
           <div style={{ marginTop: 'auto', paddingTop: '12px' }} class="col">
             <button class="navitem" onClick={() => { setCollapsed(!collapsed); save('so-collapsed', collapsed ? '0' : '1') }}><Icon name="sidebar" /><span>{collapsed ? 'Déplier' : 'Replier le menu'}</span></button>
-            <button class="navitem" onClick={() => { setPanel(!panel); save('so-panel', panel ? '0' : '1') }}><Icon name="panel" /><span>{panel ? 'Masquer le panneau' : 'Afficher le panneau'}</span></button>
+            <button class="navitem" onClick={() => { setPanel(!panel); save('so-panel2', panel ? '0' : '1') }}><Icon name="panel" /><span>{panel ? 'Masquer le panneau' : 'Afficher le panneau'}</span></button>
             <button class="navitem" onClick={onLock}><Icon name="lock" /><span>Verrouiller</span></button>
           </div>
+          <div class="side-photo" style={{ backgroundImage: `url(${sideFor(document.documentElement.dataset.mode ?? 'dark')})` }} aria-hidden="true" />
         </nav>
         <main>
           {splitRoute ? (
@@ -218,10 +219,10 @@ function CommandCenter({ route, onLock }: { route: Route; onLock: () => void }) 
         {panel && <aside class="panel" aria-label="Panneau contextuel"><div class="panel-resize" onPointerDown={dragPanel} /><ContextPanel route={route} onSplit={openSplit} /></aside>}
       </div>
       <div class="commandbar no-print" role="toolbar" aria-label="Barre de commande">
-        <button class="mic" onClick={() => navigate('/enregistrer')} title="Nouveau mémo (Alt+M)"><Icon name="mic" size={18} />Mémo <kbd>⌥M</kbd></button>
         <button onClick={() => navigate('/recherche')} title="Rechercher (Ctrl/⌘+K)"><Icon name="search" size={18} />Rechercher <kbd>⌘K</kbd></button>
-        <button onClick={() => openSheet({ type: 'task' })} title="Nouvelle tâche (Alt+T)"><Icon name="checkbox" size={18} />Tâche</button>
         <button onClick={() => navigate('/notes/nouvelle')} title="Nouvelle note (Alt+N)"><Icon name="note" size={18} />Note</button>
+        <button class="mic-big" onClick={() => navigate('/enregistrer')} title="Nouveau mémo vocal (Alt+M)" aria-label="Nouveau mémo vocal"><Icon name="mic" /></button>
+        <button onClick={() => openSheet({ type: 'task' })} title="Nouvelle tâche (Alt+T)"><Icon name="checkbox" size={18} />Tâche</button>
         <button onClick={() => openSheet({ type: 'case' })} title="Nouveau dossier (Alt+D)"><Icon name="folder" size={18} />Dossier</button>
         <button onClick={() => navigate('/assistant')} title="Assistant (Alt+A)"><Icon name="sparkles" size={18} />Assistant</button>
       </div>

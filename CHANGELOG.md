@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [1.1.0] — 2026-12-13 — Interface « cinématique » fidèle aux maquettes
+- Tableau de bord refait d'après les maquettes : bannière photo, épaulette, 6 tuiles chiffrées lumineuses, anneau « Activité formation », échéances à 30 jours, agenda du jour, grand micro, suivi des équipages, planning simulateur avec photo, activité des 7 derniers jours, prochaine activité, alertes et actions.
+- Skins redessinés : Neon (bleu nuit), Obsidian Gold (noir et or), HUD (radar), Titanium (acier et verre), avec variantes jour (verre clair, champagne). Mode nuit par défaut.
+- Menu latéral : grand logo, élément actif orange lumineux, photo de tour de contrôle ; barre de commande avec micro central ; panneau de droite masqué par défaut.
+- Photos d'ambiance extraites des maquettes fournies par l'utilisateur (aucune donnée réelle).
+- Tous les chiffres restent calculés sur les données enregistrées ; ni météo ni NOTAM ni données médicales (aucune source).
+
 ## [1.0.0] — 2026-12-12 — Web-app (PC, iPad, iPhone par un lien)
 - Nouvelle version principale en web-app (`web/`) : toutes les fonctions des phases 1 et 2 (capture vocale ou écrite, analyse locale par règles, validation, dossiers, tâches/Kanban, notes, agenda, rappels, relances avec historique, briefing, assistant local, recherche tolérante, simulateur/permutations/QT, Line Checks avec import CSV, suivis instruction en ligne/PL/vols d'évaluation, cours au sol, personnel avec détection de doublons, projets, documentation, rapports, archives, 4 skins + Command Center).
 - Coffre chiffré local avec mot de passe + clé de secours ; sauvegarde/synchronisation par fichier chiffré.

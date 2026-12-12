@@ -116,3 +116,61 @@ export function searchAll(q: string, filter: string | null = null): SearchHit[] 
   for (const d of list('documents')) if (test(d.title, d.type, d.notes, d.source)) push('Documentation', 'doc', d.id, d.title, `${d.type} ${d.edition} ${d.revision}`, '/documentation')
   return hits
 }
+
+// --- Indicateurs du tableau de bord (toujours calculés sur les données enregistrées) -----------
+
+export function dashboardStats(today: ISODay) {
+  const cases = openCases(), tasks = list('tasks')
+  const sims = list('simSessions').filter((s) => s.status !== 'CANCELLED')
+  const in30 = addDays(today, 30), in7 = addDays(today, 7)
+  const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString()
+  const done30 = tasks.filter((t) => t.completedAt && t.completedAt >= since30).length
+  const open = openTasks().length
+  const lcs = list('lineChecks')
+  const tracks = list('tracks').filter((t) => t.type === 'EVAL' && t.status === 'ACTIVE')
+  const byCat = (code: string) => cases.filter((c) => c.category === code).length
+  return {
+    priorities: priorities(today, 50).length,
+    tasks: open,
+    simUpcoming: sims.filter((s) => s.date >= today && s.date <= in7).length,
+    cases: cases.length,
+    evalActive: tracks.length,
+    lineChecks: lcs.length,
+    completion: done30 + open > 0 ? Math.round((done30 / (done30 + open)) * 100) : null,
+    activity: [
+      { label: 'QT / Requalif.', value: byCat(Cat.qualifications), color: 'var(--chart)' },
+      { label: 'Line Checks', value: byCat(Cat.lineChecks) + lcs.filter((l) => l.status !== 'OK').length, color: 'var(--chart2)' },
+      { label: 'Simulateur', value: byCat(Cat.simulator), color: '#22D3EE' },
+      { label: 'Cours au sol', value: byCat(Cat.groundCourses) + list('courses').filter((c) => !['DONE', 'CANCELLED'].includes(c.status)).length, color: '#A78BFA' }
+    ],
+    deadlines: [
+      { label: 'QT / Simulateur', icon: 'plane', value: sims.filter((s) => s.date >= today && s.date <= in30).length + cases.filter((c) => c.category === Cat.simulator && c.eventDate && c.eventDate >= today && c.eventDate <= in30).length },
+      { label: 'Line Check', icon: 'shield', value: lcs.filter((l) => l.plannedDate && l.plannedDate >= today && l.plannedDate <= in30).length + cases.filter((c) => c.category === Cat.lineChecks && c.dueDate && c.dueDate <= in30).length },
+      { label: 'Requalification', icon: 'rosette', value: cases.filter((c) => c.category === Cat.qualifications && ((c.dueDate && c.dueDate <= in30) || (c.eventDate && c.eventDate <= in30))).length },
+      { label: 'Cours au sol', icon: 'cap', value: list('courses').filter((c) => c.date && c.date >= today && c.date <= in30 && c.status !== 'CANCELLED').length }
+    ],
+    crews: { ok: lcs.filter((l) => l.status === 'OK').length, toSchedule: lcs.filter((l) => l.status === 'A_PROG' || l.status === 'PROG').length, toReschedule: lcs.filter((l) => l.status === 'PP' || l.status === 'LC_PAS').length },
+    simToday: sims.filter((s) => s.date === today).length,
+    simNext: sims.filter((s) => s.date > today && s.date <= in7).length,
+    swapsPending: list('simSwaps').filter((s) => ['REQUESTED', 'PENDING', 'CONFIRMED'].includes(s.status)).length
+  }
+}
+
+/** Activité des 7 derniers jours : éléments créés ou terminés par jour (journal d'activité). */
+export function last7Days(today: ISODay) {
+  const acts = getData().activity
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = addDays(today, i - 6)
+    return { day, value: acts.filter((a) => a.at.slice(0, 10) === day).length }
+  })
+}
+
+/** Prochaine activité datée (événement ou séance simulateur). */
+export function nextActivity(today: ISODay) {
+  const now = new Date()
+  const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+  const later = (d: ISODay, t: string | null) => d > today || (d === today && (!t || t >= hhmm))
+  const ev = list('events').filter((e) => e.status === 'PLANNED' && later(e.date, e.startTime)).map((e) => ({ title: e.title, sub: e.person ?? e.location ?? '', day: e.date, time: e.startTime, route: `/agenda?d=${e.date}`, icon: 'calendar' }))
+  const sm = list('simSessions').filter((s) => s.status !== 'CANCELLED' && later(s.date, s.start)).map((s) => ({ title: `Simulateur – ${s.code}`, sub: s.participants.join(' / ') || s.instructor, day: s.date, time: s.start, route: `/simulateur?d=${s.date}`, icon: 'plane' }))
+  return [...ev, ...sm].sort((a, b) => a.day.localeCompare(b.day) || (a.time ?? '').localeCompare(b.time ?? ''))[0] ?? null
+}

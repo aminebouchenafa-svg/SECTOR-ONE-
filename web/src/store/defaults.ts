@@ -2,11 +2,11 @@ import { CATEGORY_CATALOG } from '../core/model'
 import { DEFAULT_LC_RULE } from '../core/rules'
 import type { AppData, DictionaryEntry, Settings } from './types'
 
-export const CARD_IDS = ['summary', 'priorities', 'overdue', 'today', 'waiting', 'upcoming', 'memos', 'cases', 'categories', 'agenda', 'recent', 'chart'] as const
+export const CARD_IDS = ['activity', 'deadlines', 'agenda', 'mic', 'crews', 'simulator', 'week', 'next', 'alerts', 'priorities', 'waiting', 'memos', 'cases'] as const
 
 export const DEFAULT_SETTINGS: Settings = {
   skin: 'neon',
-  appearance: 'auto',
+  appearance: 'dark',
   effects: true,
   defaultReminderHour: 8,
   briefingHour: 7,
@@ -20,7 +20,8 @@ export const DEFAULT_SETTINGS: Settings = {
   hiddenCards: [],
   lastBackupAt: null,
   groundChecklistTemplate: ["Confirmer l'instructeur", 'Confirmer la salle', 'Vérifier les supports', 'Valider les participants', 'Envoyer les informations', 'Récupérer les documents'],
-  onboarded: false
+  onboarded: false,
+  designVersion: 2
 }
 
 // Dictionnaire métier initial (§29). Termes conservés tels quels, sans définition inventée.
@@ -54,6 +55,8 @@ export function upgrade(d: Partial<AppData>): AppData {
   const out = { ...base, ...d } as AppData
   out.settings = { ...base.settings, ...(d.settings ?? {}), lcRule: { ...base.settings.lcRule, ...(d.settings?.lcRule ?? {}) } }
   out.profile = { ...base.profile, ...(d.profile ?? {}) }
+  // Nouveau design (v2) : mode nuit par défaut, comme les maquettes ; l'utilisateur peut revenir au mode jour.
+  if ((d.settings?.designVersion ?? 1) < 2) { out.settings.appearance = 'dark'; out.settings.dashboardCards = [...CARD_IDS]; out.settings.hiddenCards = []; out.settings.designVersion = 2 }
   for (const k of Object.keys(base) as (keyof AppData)[]) {
     if (Array.isArray(base[k]) && !Array.isArray(out[k])) (out as unknown as Record<string, unknown>)[k] = []
   }

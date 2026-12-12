@@ -4,32 +4,30 @@ import { Badge, Btn, Card, CategoryChip, Empty, LOGO, Row, category, fmtDayNice,
 import { Icon } from '../icons'
 import { navigate, type Route } from '../router'
 import { getData, list, mutate, useStore } from '../../store/store'
-import { frLong } from '../../core/dates'
-import { briefingLines, categoryStats, memosToProcess, openCases, overdueTasks, priorities, todayTasks, upcoming, waitingCases, waitingFollowUps } from '../../services/insights'
+import { frLong, frShort } from '../../core/dates'
+import { briefingLines, dashboardStats, last7Days, memosToProcess, nextActivity, priorities, upcoming, waitingCases, waitingFollowUps, openCases } from '../../services/insights'
 import { openSheet } from '../sheets'
 import { CARD_IDS } from '../../store/defaults'
 import { SECTIONS } from '../sections'
 import { MEMO_STATUS } from '../../core/model'
 import { BarChart } from './charts'
+import { PHOTOS, heroFor } from '../photos'
 
 type CardId = (typeof CARD_IDS)[number]
-type Size = { w: 1 | 2 | 3 | 4; h: 'S' | 'M' | 'L' }
+type Span = 3 | 4 | 5 | 6 | 7 | 8 | 12
 
-// Disposition par défaut propre à chaque skin (iPad / PC).
-const PRESETS: Record<string, Partial<Record<CardId, Size>>> = {
-  neon: { summary: { w: 4, h: 'S' }, priorities: { w: 2, h: 'L' }, cases: { w: 2, h: 'L' }, overdue: { w: 1, h: 'M' }, today: { w: 1, h: 'M' }, waiting: { w: 2, h: 'M' }, upcoming: { w: 2, h: 'M' }, memos: { w: 2, h: 'M' }, categories: { w: 4, h: 'S' }, agenda: { w: 2, h: 'M' }, recent: { w: 2, h: 'M' }, chart: { w: 2, h: 'M' } },
-  obsidian: { summary: { w: 4, h: 'M' }, priorities: { w: 4, h: 'L' }, overdue: { w: 2, h: 'M' }, today: { w: 2, h: 'M' }, waiting: { w: 2, h: 'M' }, upcoming: { w: 2, h: 'M' }, cases: { w: 2, h: 'L' }, memos: { w: 2, h: 'L' }, categories: { w: 4, h: 'S' }, agenda: { w: 2, h: 'M' }, recent: { w: 2, h: 'M' }, chart: { w: 4, h: 'M' } },
-  hud: { summary: { w: 4, h: 'S' }, overdue: { w: 1, h: 'S' }, today: { w: 1, h: 'S' }, waiting: { w: 1, h: 'S' }, memos: { w: 1, h: 'S' }, priorities: { w: 2, h: 'M' }, upcoming: { w: 2, h: 'M' }, cases: { w: 2, h: 'M' }, agenda: { w: 2, h: 'M' }, categories: { w: 4, h: 'S' }, recent: { w: 2, h: 'S' }, chart: { w: 2, h: 'S' } },
-  titanium: { summary: { w: 4, h: 'S' }, chart: { w: 2, h: 'L' }, priorities: { w: 2, h: 'L' }, overdue: { w: 1, h: 'M' }, today: { w: 1, h: 'M' }, waiting: { w: 2, h: 'M' }, upcoming: { w: 2, h: 'M' }, cases: { w: 2, h: 'M' }, memos: { w: 2, h: 'M' }, categories: { w: 4, h: 'S' }, agenda: { w: 2, h: 'M' }, recent: { w: 2, h: 'M' } }
-}
+// Largeur par défaut de chaque carte (sur 12 colonnes), propre à chaque skin.
+const BASE: Record<CardId, Span> = { activity: 4, deadlines: 4, agenda: 4, mic: 4, crews: 4, simulator: 4, week: 5, next: 3, alerts: 4, priorities: 6, waiting: 6, memos: 6, cases: 6 }
+const PRESETS: Record<string, Partial<Record<CardId, Span>>> = { neon: {}, obsidian: { activity: 4, deadlines: 4, alerts: 4 }, hud: { mic: 4, week: 4, next: 4 }, titanium: { activity: 6, deadlines: 6, week: 6, next: 6 } }
 const TITLES: Record<CardId, [string, string]> = {
-  summary: ['Résumé', 'briefing'], priorities: ['Priorités du jour', 'flag'], overdue: ['En retard', 'clock'], today: ["Aujourd'hui", 'checkbox'],
-  waiting: ['En attente de réponse', 'reply'], upcoming: ['Prochaines échéances', 'calendar'], memos: ['Mémos à traiter', 'mic'], cases: ['Dossiers actifs', 'folder'],
-  categories: ['Catégories', 'grid'], agenda: ["Agenda du jour", 'calendar'], recent: ['Activité récente', 'clock'], chart: ['Dossiers ouverts par catégorie', 'chart']
+  activity: ['Activité formation', 'chart'], deadlines: ['Échéances (30 jours)', 'calendar'], agenda: ['Agenda du jour', 'calendar'], mic: ['Nouveau mémo vocal', 'mic'],
+  crews: ['Suivi des équipages', 'people'], simulator: ['Planning simulateur', 'gauge'], week: ['Activité des 7 derniers jours', 'chart'], next: ['Prochaine activité', 'plane'],
+  alerts: ['Alertes et actions', 'alert'], priorities: ['Priorités du jour', 'flag'], waiting: ['En attente de réponse', 'reply'], memos: ['Mémos à traiter', 'inbox'], cases: ['Dossiers actifs', 'folder']
 }
+const WIDTHS: Span[] = [4, 6, 8, 12]
 
-function loadSizes(skin: string): Record<string, Size> {
-  try { return { ...PRESETS[skin], ...JSON.parse(localStorage.getItem(`so-cards-${skin}`) ?? '{}') } } catch { return { ...PRESETS[skin] } }
+function loadSizes(skin: string): Partial<Record<CardId, Span>> {
+  try { return { ...PRESETS[skin], ...JSON.parse(localStorage.getItem(`so-dash-${skin}`) ?? '{}') } } catch { return { ...PRESETS[skin] } }
 }
 
 export function Dashboard({ wide }: { wide: boolean }) {
@@ -39,54 +37,109 @@ export function Dashboard({ wide }: { wide: boolean }) {
   const [sizes, setSizes] = useState(() => loadSizes(d.settings.skin))
   const [dragId, setDragId] = useState<string | null>(null)
   const skin = d.settings.skin
+  const mode = document.documentElement.dataset.mode ?? 'dark'
+  const st = dashboardStats(t)
   const order = (d.settings.dashboardCards.filter((x) => (CARD_IDS as readonly string[]).includes(x)) as CardId[]).concat(CARD_IDS.filter((x) => !d.settings.dashboardCards.includes(x)))
   const hidden = new Set(d.settings.hiddenCards)
-  const saveSizes = (s: Record<string, Size>) => { setSizes(s); try { localStorage.setItem(`so-cards-${skin}`, JSON.stringify(s)) } catch { /* ignore */ } }
-  const move = (from: string, to: string) => mutate((x) => {
-    const o = [...order]; const i = o.indexOf(from as CardId), j = o.indexOf(to as CardId)
-    o.splice(i, 1); o.splice(j, 0, from as CardId); x.settings.dashboardCards = o
-  })
-  const greeting = new Date().getHours() < 12 ? 'Bonjour' : new Date().getHours() < 18 ? 'Bon après-midi' : 'Bonsoir'
-  const name = d.profile.fullName ? `, ${d.profile.fullName}` : ''
-  const empty = !list('cases').length && !list('tasks').length && !list('memos').length
+  const saveSizes = (s: Partial<Record<CardId, Span>>) => { setSizes(s); try { localStorage.setItem(`so-dash-${skin}`, JSON.stringify(s)) } catch { /* ignore */ } }
+  const move = (from: string, to: string) => mutate((x) => { const o = [...order]; o.splice(o.indexOf(from as CardId), 1); o.splice(o.indexOf(to as CardId), 0, from as CardId); x.settings.dashboardCards = o })
+  const h = new Date().getHours()
+  const greeting = h < 18 ? 'Bonjour' : 'Bonsoir'
+  const alerts = briefingLines(t)
+  const empty = !list('cases').length && !list('tasks').length && !list('memos').length && !list('lineChecks').length
+  const kpis: [string, number | string, string, string, string][] = [
+    ['Priorités', st.priorities, 'bell', '#FB923C', '/briefing'], ['Tâches', st.tasks, 'checkbox', '#38BDF8', '/taches?v=all'], ['Simulateur', st.simUpcoming, 'plane', '#FB923C', '/simulateur'],
+    ['Dossiers', st.cases, 'folder', '#38BDF8', '/dossiers'], ['Vols éval.', st.evalActive, 'people', '#FB923C', '/suivi/eval'], ['Line Checks', st.lineChecks, 'shield', '#38BDF8', '/line-checks']
+  ]
 
   const body = (id: CardId): JSX.Element => {
     switch (id) {
-      case 'summary': return <SummaryCard />
+      case 'activity': {
+        const total = st.activity.reduce((a, b) => a + b.value, 0)
+        return (
+          <div class="row" style={{ gap: '18px', alignItems: 'center' }}>
+            <Ring parts={st.activity} center={st.completion === null ? '—' : `${st.completion} %`} sub="tâches faites (30 j)" />
+            <div class="grow">{st.activity.map((a) => <div class="legend-row"><i style={{ background: a.color }} /><span>{a.label}</span><b>{a.value}</b></div>)}
+              {!total && <p class="xs muted">Aucun dossier ouvert dans ces domaines.</p>}</div>
+          </div>
+        )
+      }
+      case 'deadlines': {
+        const max = Math.max(1, ...st.deadlines.map((x) => x.value))
+        return <div>{st.deadlines.map((x, i) => <div class="bar-row"><Icon name={x.icon} size={20} /><span>{x.label}</span><div class="track"><div style={{ width: `${(x.value / max) * 100}%`, '--c1': i % 2 ? 'var(--chart)' : 'var(--chart2)', '--c2': i % 2 ? 'var(--accent2)' : '#FDBA74' } as JSX.CSSProperties} /></div><b>{x.value}</b></div>)}</div>
+      }
+      case 'agenda': {
+        const items = [...list('events').filter((e) => e.date === t).map((e) => ({ time: e.startTime ?? '—', title: e.title, c: category(e.category)?.color, route: `/agenda?d=${t}` })),
+          ...list('simSessions').filter((s) => s.date === t && s.status !== 'CANCELLED').map((s) => ({ time: s.start ?? '—', title: `Simulateur – ${s.code}`, c: '#3B82F6', route: '/simulateur' }))].sort((a, b) => a.time.localeCompare(b.time))
+        return items.length ? <div>{items.slice(0, 5).map((x) => <div class="time-row" onClick={() => navigate(x.route)}><strong class="mono small">{x.time}</strong><span class="bar" style={{ '--c': x.c } as JSX.CSSProperties} /><span class="ellipsis small">{x.title}</span><Icon name="chevron" size={16} /></div>)}</div> : <Empty icon="calendar" title="Rien à l'agenda aujourd'hui" />
+      }
+      case 'mic': return (
+        <button class="mic-hero" onClick={() => navigate('/enregistrer')} aria-label="Nouveau mémo vocal">
+          <div class="row" style={{ gap: '14px' }}><Waves /><span class="mic-ring"><Icon name="mic" /></span><Waves /></div>
+          <strong>Nouveau mémo vocal</strong><span class="xs muted">Parlez librement, l'application organise.</span>
+        </button>
+      )
+      case 'crews': return (
+        <div>
+          <div class="trio">
+            <div onClick={() => navigate('/line-checks?f=OK')} style={{ cursor: 'pointer' }}><div style={{ color: '#22C55E', fontSize: '1.4rem' }}>✓</div><div class="small">À jour</div><div class="big">{st.crews.ok}</div></div>
+            <div onClick={() => navigate('/line-checks?f=A_PROG')} style={{ cursor: 'pointer' }}><div style={{ color: '#FB923C', fontSize: '1.4rem' }}>↻</div><div class="small">À programmer</div><div class="big" style={{ color: '#FB923C' }}>{st.crews.toSchedule}</div></div>
+            <div onClick={() => navigate('/line-checks?f=PP')} style={{ cursor: 'pointer' }}><div style={{ color: '#EF4444', fontSize: '1.4rem' }}>✕</div><div class="small">À reprogrammer</div><div class="big" style={{ color: '#EF4444' }}>{st.crews.toReschedule}</div></div>
+          </div>
+          <p class="xs muted" style={{ marginTop: '8px' }}>D'après le suivi Line Checks ({st.lineChecks} pilote(s)).</p>
+        </div>
+      )
+      case 'simulator': return (
+        <div class="row" style={{ gap: '12px', alignItems: 'stretch' }}>
+          <div style={{ width: '34%', minHeight: '120px', borderRadius: '14px', backgroundImage: `url(${PHOTOS.simulator})`, backgroundSize: 'cover', backgroundPosition: 'center' }} role="img" aria-label="Simulateur" />
+          <div class="grow col" style={{ justifyContent: 'center' }}>
+            <button class="time-row" style={{ gridTemplateColumns: '1fr auto auto', all: 'unset', display: 'grid', gap: '8px', padding: '8px 0', cursor: 'pointer' }} onClick={() => navigate(`/simulateur?d=${t}`)}><span class="small">Séances aujourd'hui</span><b>{st.simToday}</b><Icon name="chevron" size={16} /></button>
+            <button style={{ all: 'unset', display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '8px', padding: '8px 0', cursor: 'pointer' }} onClick={() => navigate('/simulateur?v=table')}><span class="small">Prochaines (7 j)</span><b>{st.simNext}</b><Icon name="chevron" size={16} /></button>
+            <button style={{ all: 'unset', display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '8px', padding: '8px 0', cursor: 'pointer' }} onClick={() => navigate('/simulateur?v=swaps')}><span class="small">Permutations en attente</span><b style={{ color: st.swapsPending ? '#FB923C' : undefined }}>{st.swapsPending}</b><Icon name="chevron" size={16} /></button>
+          </div>
+        </div>
+      )
+      case 'week': { const w = last7Days(t); return <WeekBars data={w} /> }
+      case 'next': {
+        const n = nextActivity(t)
+        return n ? (
+          <button class="alert-row" style={{ '--tone': 'var(--hot)', flexDirection: 'column', alignItems: 'flex-start', gap: '6px' } as JSX.CSSProperties} onClick={() => navigate(n.route)}>
+            <span class="row" style={{ gap: '8px' }}><Icon name={n.icon} size={22} /><strong>{n.title}</strong></span>
+            {n.sub && <span class="small muted">{n.sub}</span>}
+            <span class="small row" style={{ gap: '6px' }}><Icon name="calendar" size={16} />{frShort(n.day)}{n.time ? ` – ${n.time}` : ''}</span>
+          </button>
+        ) : <Empty icon="plane" title="Aucune activité programmée" />
+      }
+      case 'alerts': return alerts.length ? <div>{alerts.slice(0, 5).map((l) => <button class="alert-row" style={{ '--tone': `var(--${l.tone === 'yellow' ? 'yellow' : l.tone})` } as JSX.CSSProperties} onClick={() => navigate(l.route)}><Icon name={l.tone === 'red' || l.tone === 'orange' ? 'alert' : 'info'} size={18} /><span>{l.text}</span><span class="ch"><Icon name="chevron" size={16} /></span></button>)}</div> : <Empty icon="check" title="Rien à signaler" />
       case 'priorities': { const p = priorities(t); return p.length ? <div class="list">{p.map((x) => <Row icon={x.kind === 'task' ? 'checkbox' : 'folder'} color={category(x.category)?.color} title={x.title} subtitle={<>{x.overdue && <OverdueBadge />}<PriorityBadge p={x.priority} />{x.due && <span>{fmtDayNice(x.due)}</span>}</>} onClick={() => navigate(x.route)} />)}</div> : <Empty icon="flag" title="Aucune priorité">Rien d'urgent ni d'échéance proche.</Empty> }
-      case 'overdue': { const o = overdueTasks(t); return <BigNum n={o.length} label="tâche(s) en retard" tone="red" onClick={() => navigate('/taches?v=overdue')} /> }
-      case 'today': { const o = todayTasks(t); return <BigNum n={o.length} label="tâche(s) aujourd'hui" tone="blue" onClick={() => navigate('/taches?v=today')} /> }
       case 'waiting': { const f = waitingFollowUps(), w = waitingCases(); return f.length + w.length ? <div class="list">{f.slice(0, 4).map((x) => <Row icon="reply" title={x.subject} subtitle={<>{x.recipient && <span>{x.recipient}</span>}{x.nextDate && <Badge tone={x.nextDate <= t ? 'orange' : 'yellow'} icon="↻">Relance {fmtDayNice(x.nextDate)}</Badge>}</>} onClick={() => navigate('/relances')} />)}{w.slice(0, 4).map((c) => <Row icon="folder" color={category(c.category)?.color} title={c.title} subtitle={<Badge tone="yellow" icon="⧗">En attente</Badge>} onClick={() => navigate(`/dossiers/${c.id}`)} />)}</div> : <Empty icon="reply" title="Aucune demande en attente" /> }
-      case 'upcoming': return <UpcomingCard />
-      case 'memos': { const m = memosToProcess(); return m.length ? <div class="list">{m.slice(0, 5).map((x) => <Row icon="mic" title={x.title} subtitle={<><Badge tone={MEMO_STATUS[x.status].tone} icon={MEMO_STATUS[x.status].icon}>{MEMO_STATUS[x.status].label}</Badge><span>{relTime(x.recordedAt)}</span></>} onClick={() => navigate(`/memos/${x.id}`)} />)}</div> : <Empty icon="mic" title="Boîte de réception vide" /> }
+      case 'memos': { const m = memosToProcess(); return m.length ? <div class="list">{m.slice(0, 5).map((x) => <Row icon="mic" title={x.title} subtitle={<><Badge tone={MEMO_STATUS[x.status].tone} icon={MEMO_STATUS[x.status].icon}>{MEMO_STATUS[x.status].label}</Badge><span>{relTime(x.recordedAt)}</span></>} onClick={() => navigate(`/memos/${x.id}`)} />)}</div> : <Empty icon="inbox" title="Boîte de réception vide" /> }
       case 'cases': { const c = openCases().slice(0, 6); return c.length ? <div class="list">{c.map((x) => <Row icon="folder" color={category(x.category)?.color} title={<>{x.title} <DemoBadge on={x.isDemo} /></>} subtitle={<CategoryChip code={x.category} />} onClick={() => navigate(`/dossiers/${x.id}`)} />)}</div> : <Empty icon="folder" title="Aucun dossier actif" /> }
-      case 'categories': return <CategoryTiles />
-      case 'agenda': { const ev = list('events').filter((e) => e.date === t).sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? '')); return ev.length ? <div class="list">{ev.map((e) => <Row icon="calendar" color={category(e.category)?.color} title={e.title} subtitle={<><span>{e.startTime ?? 'Journée'}</span>{e.status === 'CANCELLED' && <Badge tone="grey" icon="✕">Annulé</Badge>}</>} onClick={() => navigate(`/agenda?d=${t}`)} />)}</div> : <Empty icon="calendar" title="Rien à l'agenda aujourd'hui" /> }
-      case 'recent': return <div class="list">{d.activity.slice(0, 6).map((a) => <div class="li" style={{ cursor: 'default' }}><div class="grow"><div class="small">{a.detail || a.action}</div><div class="xs muted">{relTime(a.at)}</div></div></div>)}{!d.activity.length && <Empty icon="clock" title="Aucune activité" />}</div>
-      case 'chart': { const s = categoryStats().filter((x) => x.cases > 0); return s.length ? <BarChart data={s.map((x) => ({ label: x.def.name, value: x.cases }))} unit="dossier(s)" /> : <Empty icon="chart" title="Pas encore de dossier" /> }
     }
   }
 
   return (
     <div class={`page ${edit ? 'editing' : ''}`}>
-      <div class="hero" style={{ marginBottom: '18px' }}>
-        <svg class="runway" viewBox="0 0 200 200" aria-hidden="true"><path d="M70 200 L95 40 L105 40 L130 200 Z" fill="currentColor" /><path d="M100 60v12M100 90v14M100 125v16M100 160v20" stroke="var(--bg)" stroke-width="3" /></svg>
-        <div class="row between wrap" style={{ position: 'relative' }}>
-          <div class="col" style={{ gap: '4px' }}>
+      <div class="hero-photo" style={{ marginBottom: '16px' }}>
+        <div class="ph" style={{ backgroundImage: `url(${heroFor(skin, mode)})` }} />
+        <div class="in">
+          <div class="epaulette" aria-hidden="true"><Epaulette /></div>
+          <div class="col grow" style={{ gap: '2px', minWidth: 0 }}>
             <span class="small muted" style={{ textTransform: 'capitalize' }}>{frLong(t)}</span>
-            <h1>{greeting}{name}</h1>
-            <span class="small muted">{d.profile.jobTitle} · {d.profile.sector}</span>
+            <h1 style={{ fontSize: wide ? '2rem' : '1.5rem' }}>{greeting} {d.profile.fullName || 'Captain'}</h1>
+            <span class="small">{d.profile.jobTitle}</span><span class="small muted">{d.profile.sector}</span>
           </div>
-          <div class="row wrap no-print">
-            <Btn kind="mic" icon="mic" onClick={() => navigate('/enregistrer')}>Nouveau mémo</Btn>
-            <Btn icon="note" onClick={() => navigate('/notes/nouvelle')}>Note</Btn>
-            <Btn icon="checkbox" onClick={() => openSheet({ type: 'task' })}>Tâche</Btn>
-            {wide && <Btn icon={edit ? 'check' : 'edit'} kind={edit ? 'primary' : 'ghost'} onClick={() => setEdit(!edit)}>{edit ? 'Terminer' : 'Personnaliser'}</Btn>}
-          </div>
+          <button class="hero-bell" onClick={() => navigate('/briefing')} aria-label={`Briefing : ${alerts.length} alerte(s)`}><Icon name="bell" size={22} />{alerts.length > 0 && <span class="dot">{alerts.length}</span>}</button>
         </div>
       </div>
-      {empty && (
-        <Notice icon="sparkles">Bienvenue ! Appuyez sur <strong>Nouveau mémo</strong> et parlez librement : l'application propose des dossiers, tâches et rappels que vous validez. Pour découvrir l'application avec des exemples fictifs : <a href="#/parametres?s=data">Paramètres → Données de démonstration</a>.</Notice>
+      {empty && <div style={{ marginBottom: '14px' }}><Notice icon="sparkles">Bienvenue ! Touchez le <strong>micro</strong> et parlez librement : l'application propose dossiers, tâches et rappels que vous validez. Pour voir l'application remplie avec des exemples fictifs : <a href="#/parametres?s=data">Paramètres → Données de démonstration</a>.</Notice></div>}
+      <div class="kpis" style={{ marginBottom: '16px' }}>
+        {kpis.map(([l, n, ic, c, r]) => <button class="kpi" style={{ '--k': c } as JSX.CSSProperties} onClick={() => navigate(r)} aria-label={`${l} : ${n}`}><span class="ic"><Icon name={ic} /></span><span class="col" style={{ gap: '4px' }}><span class="n">{n}</span><span class="lbl">{l}</span></span></button>)}
+      </div>
+      {wide && (
+        <div class="row" style={{ justifyContent: 'flex-end', marginBottom: '8px' }}>
+          <Btn sm icon={edit ? 'check' : 'edit'} kind={edit ? 'primary' : 'ghost'} onClick={() => setEdit(!edit)}>{edit ? 'Terminer' : 'Personnaliser'}</Btn>
+        </div>
       )}
       {edit && (
         <div class="card flat" style={{ marginBottom: '14px' }}>
@@ -96,85 +149,86 @@ export function Dashboard({ wide }: { wide: boolean }) {
             <span class="grow" />
             <Btn sm icon="refresh" onClick={() => { saveSizes({ ...PRESETS[skin] }); mutate((dd) => { dd.settings.dashboardCards = [...CARD_IDS]; dd.settings.hiddenCards = [] }) }}>Disposition par défaut</Btn>
           </div>
-          <p class="xs muted" style={{ marginTop: '6px' }}>Faites glisser les cartes pour les réorganiser. La disposition est mémorisée pour le skin « {skin} ».</p>
+          <p class="xs muted" style={{ marginTop: '6px' }}>Faites glisser les cartes pour les réorganiser ; bouton ⇔ pour changer la largeur. Disposition mémorisée pour ce skin.</p>
         </div>
       )}
-      <div class={wide ? 'bento' : 'col gap4'} style={{ marginTop: empty ? '14px' : 0 }}>
+      <div class="dash">
         {order.filter((id) => !hidden.has(id)).map((id) => {
-          const sz = sizes[id] ?? { w: 2, h: 'M' }
+          const span = sizes[id] ?? BASE[id]
           return (
-            <section class={`card w${sz.w} h${sz.h}`} key={id} draggable={edit} onDragStart={() => setDragId(id)} onDragOver={(e) => e.preventDefault()}
+            <section class={`card s${span}`} key={id} draggable={edit} onDragStart={() => setDragId(id)} onDragOver={(e) => e.preventDefault()}
               onDrop={() => { if (dragId && dragId !== id) move(dragId, id); setDragId(null) }}>
-              {id !== 'summary' && (
-                <div class="card-head">
-                  <h3><Icon name={TITLES[id][1]} />{TITLES[id][0]}</h3>
-                  {wide && (
-                    <div class="card-tools">
-                      <Btn sm kind="ghost" icon="grid" title="Largeur" onClick={() => saveSizes({ ...sizes, [id]: { ...sz, w: ((sz.w % 4) + 1) as Size['w'] } })} />
-                      <Btn sm kind="ghost" icon="menu" title="Hauteur" onClick={() => saveSizes({ ...sizes, [id]: { ...sz, h: sz.h === 'S' ? 'M' : sz.h === 'M' ? 'L' : 'S' } })} />
-                      <Btn sm kind="ghost" icon="eyeOff" title="Masquer" onClick={() => mutate((dd) => { dd.settings.hiddenCards = [...dd.settings.hiddenCards, id] })} />
-                    </div>
-                  )}
-                </div>
-              )}
+              <div class="row between" style={{ alignItems: 'flex-start' }}>
+                <h3 class="t"><Icon name={TITLES[id][1]} />{TITLES[id][0]}</h3>
+                {edit && <div class="row" style={{ gap: '2px' }}>
+                  <Btn sm kind="ghost" title="Largeur" onClick={() => saveSizes({ ...sizes, [id]: WIDTHS[(WIDTHS.indexOf(span as Span) + 1) % WIDTHS.length] ?? 4 })}>⇔</Btn>
+                  <Btn sm kind="ghost" icon="eyeOff" title="Masquer" onClick={() => mutate((dd) => { dd.settings.hiddenCards = [...dd.settings.hiddenCards, id] })} />
+                </div>}
+              </div>
               {body(id)}
             </section>
           )
         })}
       </div>
+      <p class="xs muted" style={{ marginTop: '14px' }}>Tous les chiffres sont calculés à partir de vos données enregistrées. Aucune météo ni NOTAM : l'application n'a pas de source officielle pour ces informations.</p>
     </div>
   )
 }
 
-function BigNum({ n, label, tone, onClick }: { n: number; label: string; tone: string; onClick: () => void }) {
+function Ring({ parts, center, sub }: { parts: { value: number; color: string; label: string }[]; center: string; sub: string }) {
+  const total = parts.reduce((a, b) => a + b.value, 0)
+  const R = 52, C = 2 * Math.PI * R
+  let off = 0
   return (
-    <button class="col" style={{ all: 'unset', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '4px' }} onClick={onClick} aria-label={`${n} ${label}`}>
-      <span style={{ fontSize: '2.6rem', fontWeight: 700, fontFamily: 'var(--font-display)', color: n ? `var(--${tone})` : 'var(--text2)', lineHeight: 1 }}>{n}</span>
-      <span class="small muted">{label}</span>
-    </button>
+    <svg viewBox="0 0 140 140" width="112" height="112" role="img" aria-label={`${center} ${sub}. ${parts.map((p) => `${p.label} ${p.value}`).join(', ')}`} style={{ flex: 'none' }}>
+      <circle cx="70" cy="70" r={R} fill="none" stroke="color-mix(in srgb, var(--text2) 18%, transparent)" stroke-width="12" />
+      {total > 0 && parts.filter((p) => p.value > 0).map((p) => {
+        const len = (p.value / total) * C
+        const el = <circle cx="70" cy="70" r={R} fill="none" stroke={p.color} stroke-width="12" stroke-dasharray={`${Math.max(0, len - 3)} ${C}`} stroke-dashoffset={-off} transform="rotate(-90 70 70)" stroke-linecap="round" style={{ filter: `drop-shadow(0 0 6px ${p.color})` }} />
+        off += len
+        return el
+      })}
+      <text x="70" y="70" text-anchor="middle" font-size="24" font-weight="700" fill="var(--text)" font-family="var(--font-display)">{center}</text>
+      <text x="70" y="90" text-anchor="middle" font-size="8.5" fill="var(--text2)">{sub}</text>
+    </svg>
   )
 }
 
-function SummaryCard() {
-  const lines = briefingLines(today())
+function WeekBars({ data }: { data: { day: string; value: number }[] }) {
+  const max = Math.max(4, ...data.map((d) => d.value))
+  const days = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']
   return (
-    <div class="col">
-      <div class="row between"><h3 class="row"><Icon name="briefing" size={18} />Résumé</h3><Btn sm kind="ghost" onClick={() => navigate('/briefing')}>Briefing complet</Btn></div>
-      {lines.length ? <div class="row wrap">{lines.slice(0, 8).map((l) => <button class={`badge tone-${l.tone}`} style={{ cursor: 'pointer', fontSize: '.82rem', padding: '5px 10px' }} onClick={() => navigate(l.route)}>{l.text}</button>)}</div>
-        : <span class="small muted">Rien à signaler : aucune tâche en retard, aucune relance due.</span>}
-      <span class="xs muted">Calculé uniquement à partir de vos données enregistrées.</span>
-    </div>
+    <figure style={{ margin: 0 }} aria-label={`Actions enregistrées par jour : ${data.map((d) => d.value).join(', ')}`}>
+      <svg viewBox="0 0 320 150" width="100%" role="img">
+        {[0, 0.5, 1].map((f) => <line x1="0" x2="320" y1={120 - f * 105} y2={120 - f * 105} stroke="var(--border)" stroke-dasharray="3 4" />)}
+        {data.map((d, i) => {
+          const h = (d.value / max) * 105, x = 14 + i * 44
+          const c = i === data.length - 1 ? 'var(--chart2)' : 'var(--chart)'
+          return <g><rect x={x} y={120 - h} width="26" height={Math.max(2, h)} rx="5" fill={c} style={{ filter: `drop-shadow(0 0 6px ${c})` }} />
+            {d.value > 0 && <text x={x + 13} y={114 - h} text-anchor="middle" font-size="10" font-weight="600" fill="var(--text)">{d.value}</text>}
+            <text x={x + 13} y="138" text-anchor="middle" font-size="10" fill="var(--text2)">{days[new Date(d.day + 'T12:00').getDay()]}</text></g>
+        })}
+      </svg>
+      <figcaption class="xs muted">Actions enregistrées par jour (création, modification, validation). Aujourd'hui en orange.</figcaption>
+    </figure>
   )
 }
 
-function UpcomingCard() {
-  const t = today()
-  const [h, setH] = useState<1 | 3 | 7 | 30>(7)
-  const items = upcoming(t, h)
+function Waves() {
+  const hs = [10, 22, 14, 32, 18, 26, 12]
+  return <span class="waves" aria-hidden="true">{hs.map((h) => <span style={{ height: `${h}px` }} />)}</span>
+}
+
+function Epaulette() {
   return (
-    <div class="col">
-      <div class="seg" role="radiogroup" aria-label="Horizon">{([1, 3, 7, 30] as const).map((x) => <button class={h === x ? 'on' : ''} role="radio" aria-checked={h === x} onClick={() => setH(x)}>{x === 1 ? '24 h' : `${x} j`}</button>)}</div>
-      {items.length ? <div class="list">{items.slice(0, 8).map((x) => <Row icon={x.kind === 'event' ? 'calendar' : x.kind === 'followup' ? 'reply' : x.kind === 'case' ? 'folder' : 'checkbox'} color={category(x.category)?.color} title={x.title} subtitle={<span>{fmtDayNice(x.day)}{x.time ? ` · ${x.time}` : ''}</span>} onClick={() => navigate(x.route)} />)}</div>
-        : <Empty icon="calendar" title="Rien sur cette période" />}
-    </div>
+    <svg viewBox="0 0 60 60" width="52" height="52" aria-hidden="true">
+      <defs><linearGradient id="gold" x1="0" x2="1"><stop offset="0" stop-color="#8A5A14" /><stop offset=".5" stop-color="#F6C453" /><stop offset="1" stop-color="#A86F1A" /></linearGradient></defs>
+      <g transform="rotate(-35 30 30)">{[0, 1, 2, 3].map((i) => <rect x="8" y={14 + i * 9} width="44" height="5.5" rx="1.5" fill="url(#gold)" />)}</g>
+    </svg>
   )
 }
 
-function CategoryTiles() {
-  const s = categoryStats().filter((x) => x.def.code !== 'INFORMATIONS')
-  return (
-    <div class="grid tight">
-      {s.map((x) => (
-        <button class="card flat clickable" style={{ textAlign: 'left', padding: '12px', '--c': x.def.color } as JSX.CSSProperties} onClick={() => navigate(`/dossiers?cat=${x.def.code}`)}
-          aria-label={`${x.def.name} : ${x.cases} dossiers actifs, ${x.tasks} actions restantes${x.urgent ? `, ${x.urgent} urgents` : ''}`}>
-          <div class="row between"><span class="chip" style={{ '--c': x.def.color } as JSX.CSSProperties}><i /><span class="ellipsis" style={{ maxWidth: '110px' }}>{x.def.name}</span></span>{x.urgent > 0 && <Badge tone="red" icon="!">{x.urgent}</Badge>}</div>
-          <div class="row" style={{ marginTop: '8px', gap: '14px' }}><span><strong>{x.cases}</strong> <span class="xs muted">dossiers</span></span><span><strong>{x.tasks}</strong> <span class="xs muted">actions</span></span></div>
-        </button>
-      ))}
-    </div>
-  )
-}
-
+export { Card, LOGO, upcoming }
 // --- Panneau contextuel (iPad / PC) -------------------------------------------------------------------
 
 export function ContextPanel({ route, onSplit }: { route: Route; onSplit: (r: string) => void }) {

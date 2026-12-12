@@ -30,6 +30,7 @@ export interface Settings {
   lastBackupAt: string | null
   groundChecklistTemplate: string[]
   onboarded: boolean
+  designVersion: number
 }
 
 export interface TrainingCase extends Base {
