@@ -6,28 +6,28 @@ Application personnelle de gestion des activités de formation PNT (Boeing 737 N
 
 > Je parle. L'application comprend. Elle organise. Elle me rappelle. Je garde le contrôle.
 
-## État actuel : Phase 1 (MVP) — code écrit, **non compilé**
+## État actuel
 
-- La Phase 1 est entièrement écrite en Swift / SwiftUI / SwiftData.
-- **Le projet n'a pas été compilé** : il a été développé dans un environnement Linux sans Xcode ni chaîne Swift (le téléchargement de la chaîne d'outils Swift était bloqué par le réseau). Attendez-vous à quelques erreurs de compilation mineures à corriger lors de la première ouverture dans Xcode.
-- Aucun test n'a été exécuté. Les tests unitaires du module métier sont écrits (`Packages/SectorOneCore/Tests`) et prêts à lancer.
+- Phase 1 + moteur de 4 skins + Command Center iPad écrits en Swift / SwiftUI / SwiftData.
+- Compilation vérifiée par l'intégration continue GitHub (voir l'onglet Actions) ; tests manuels sur appareil à faire.
 
-## Démarrage sur Mac
+## Ouvrir l'application sur iPad (sans Mac)
 
-Prérequis : macOS récent, Xcode 16 ou plus (Xcode 26 pour le moteur Apple Intelligence), [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+L'application est un projet **Swift Playgrounds** : le dossier `SectorOne.swiftpm`.
 
-```bash
-brew install xcodegen
-./scripts/bootstrap.sh          # génère SectorOne.xcodeproj, lance les tests du module métier, ouvre Xcode
-```
+1. Installez l'app gratuite **Swift Playgrounds** (App Store) sur l'iPad.
+2. Sur GitHub, ouvrez le dépôt → bouton **Code** → **Download ZIP** (choisissez la branche `claude/sector-one-phase1`).
+3. Dans l'app **Fichiers**, touchez le ZIP pour le décompresser.
+4. Touchez le dossier **`SectorOne.swiftpm`** : il s'ouvre dans Swift Playgrounds.
+5. Touchez **▶︎ (Exécuter)**. L'app se lance en plein écran depuis Playgrounds ; autorisez le micro, la reconnaissance vocale et les notifications quand ils sont demandés.
 
-Puis dans Xcode : choisir votre équipe dans *Signing & Capabilities*, sélectionner un iPhone ou « My Mac (Mac Catalyst) », lancer.
+Pour l'installer comme une vraie app sur l'iPad et l'iPhone : dans Swift Playgrounds, **App Settings → Envoyer à App Store Connect**, puis **TestFlight** (compte Apple Developer requis, 99 $/an).
 
-Tests du module métier seuls (sans Xcode, sur Mac ou Linux avec Swift 5.10+) :
+## Compilation et tests automatiques
 
-```bash
-swift test --package-path Packages/SectorOneCore
-```
+À chaque envoi sur GitHub, un Mac de GitHub (gratuit pour un dépôt public) compile l'application pour iOS et lance les tests du module métier (`.github/workflows/build.yml`). Résultat dans l'onglet **Actions** du dépôt.
+
+> Le dépôt est **public** : n'y mettez jamais de données réelles (noms, matricules, documents internes).
 
 ## Ce qui fonctionne en Phase 1
 

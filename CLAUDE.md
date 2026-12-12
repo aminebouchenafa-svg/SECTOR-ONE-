@@ -20,11 +20,12 @@ Application personnelle de gestion de la formation PNT (B737 NG/MAX) pour un che
 - Demander confirmation pour : confidentialité, envoi de données vers un service externe, coût financier, changement majeur d'architecture, exigence réglementaire, action irréversible.
 
 ## Architecture (voir ARCHITECTURE.md)
-- `Packages/SectorOneCore` : logique métier **pure Foundation**, testable sur Linux/macOS. Toute logique non-UI testable va ici, avec tests.
+- `SectorOne.swiftpm/Core` : logique métier **pure Foundation** (pas de SwiftUI/SwiftData), testée par le `Package.swift` racine (`swift test`). Toute logique non-UI testable va ici, avec tests dans `Tests/`.
 - `SectorOne/` : app SwiftUI (MVVM léger via `@Observable`), SwiftData, services Apple.
 - Moteurs IA derrière `LanguageModelEngine` ; orchestration et validation dans `AnalysisPipeline`. Ajouter un fournisseur = un nouveau type conforme + une entrée dans `EngineFactory`.
 - SwiftData : pas d'attribut `.unique`, relations optionnelles avec valeurs par défaut (compatibilité CloudKit future), enums stockés en `String` brut. Toute évolution de schéma → nouvelle `VersionedSchema` + étape dans `SectorOneMigrationPlan`.
-- Projet Xcode généré par XcodeGen (`project.yml`) : ne pas committer `.xcodeproj`.
+- L'app est un projet **Swift Playgrounds** (`SectorOne.swiftpm`, un seul module `AppModule`) : l'utilisateur n'a **pas de Mac**, il ouvre le projet sur iPad. Ne rien ajouter qui exige Xcode (extensions, entitlements, Info.plist manuel). La compilation est vérifiée par GitHub Actions (`.github/workflows/build.yml`) à chaque envoi — lire les annotations du check-run après chaque push.
+- Le dépôt est **public** : jamais de données réelles.
 
 ## Design system (voir DESIGN_SYSTEM.md)
 - Utiliser `DS.Palette`, `DS.Spacing`, `DS.Radius`, `DS.Typography` et les composants de `Components.swift` (`card()`, `StatusBadge`, `CategoryChip`, `EmptyStateView`, `StatTile`…). Pas de couleurs codées en dur dans les écrans.
@@ -38,5 +39,5 @@ Application personnelle de gestion de la formation PNT (B737 NG/MAX) pour un che
 - Nouveau skin : une `AppTheme` dans `SkinCatalog` + valider sa `chartSeries` avec le validateur de palette.
 
 ## Méthode de travail
-- Développer par phases (ROADMAP.md). Après chaque phase : compiler, lancer `swift test --package-path Packages/SectorOneCore`, vérifier navigation, persistance, notifications, états vides, modes jour/nuit, accessibilité ; mettre à jour CHANGELOG.md et ROADMAP.md.
+- Développer par phases (ROADMAP.md). Après chaque phase : compiler, vérifier que GitHub Actions est vert (compilation iOS + `swift test`), vérifier navigation, persistance, notifications, états vides, modes jour/nuit, accessibilité ; mettre à jour CHANGELOG.md et ROADMAP.md.
 - Ne jamais prétendre avoir compilé ou testé ce qui ne l'a pas été.

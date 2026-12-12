@@ -2,7 +2,7 @@
 
 > **Statut honnête : aucun test n'a encore été exécuté.** L'environnement de développement (Linux, sans Swift ni Xcode) ne permettait ni compilation ni exécution. Les tests unitaires sont écrits ; les tests manuels sont à dérouler sur iPhone / iPad / Mac.
 
-## Tests unitaires (`swift test --package-path Packages/SectorOneCore`)
+## Tests unitaires (`swift test` à la racine — lancés automatiquement par GitHub Actions)
 | Fichier | Couvre |
 |---|---|
 | `FrenchDateResolverTests` | demain + heure, 22 décembre, bascule d'année, dans N jours/semaines, « avant vendredi » (échéance), « vendredi prochain » (ambigu), « hier » vs « lundi prochain », « au 24 », jour seul passé, 22/12, incohérence jour/date, « deux heures avant » non pris pour une heure, dates invalides |

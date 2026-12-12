@@ -1,14 +1,14 @@
 # Architecture
 
 ## Vérification des outils (décembre 2026)
-- Environnement de développement de cette session : Linux, **sans Xcode ni Swift** → aucune compilation possible ici. Le projet est préparé pour Xcode via XcodeGen.
+- L'utilisateur travaille sur **iPad et iPhone, sans Mac** → l'app est un projet **Swift Playgrounds** (`SectorOne.swiftpm`, `AppleProductTypes`). La compilation iOS et les tests sont faits par GitHub Actions sur macOS.
 - Cibles : iOS / iPadOS 18+, Mac via **Mac Catalyst** (même code, micro, Speech et notifications disponibles). Le moteur Apple Foundation Models nécessite iOS 26+ et Xcode 26 (code protégé par `#if canImport(FoundationModels)` + `#available`).
 - Swift 5 (mode de langage) pour éviter les erreurs de concurrence stricte non vérifiables ici ; migration Swift 6 prévue après première compilation.
 
 ## Décisions techniques
 | Décision | Raison |
 |---|---|
-| XcodeGen (`project.yml`) | Fichier projet lisible, sans `.pbxproj` écrit à la main ; `xcodegen generate` sur le Mac |
+| Swift Playgrounds (`SectorOne.swiftpm`) | Ouvrable et exécutable sur iPad ; autorisations via `capabilities` du manifeste ; publication TestFlight possible depuis Playgrounds |
 | Paquet `SectorOneCore` (Foundation seule) | Logique métier testable sans simulateur, même sous Linux ; frontière claire UI / métier |
 | SwiftData + `VersionedSchema` | Persistance locale native, migrations explicites |
 | `AVAudioEngine` + fichier CAF/AAC écrit en continu | Forme d'onde et transcription live depuis le même flux ; fichier exploitable même après interruption |
@@ -30,7 +30,7 @@ SectorOne (app SwiftUI)
 │   └── AI/         Moteurs (Apple, Claude), surveillance réseau, MemoProcessor (file d'attente)
 └── Features/       Écrans par domaine (Dashboard, Recording, Memos, Cases, Tasks, Notes, Agenda, Search, Settings)
 
-Packages/SectorOneCore (Foundation uniquement, testé)
+SectorOne.swiftpm/Core (Foundation uniquement, testé via le Package.swift racine)
 ├── DomainEnums, CategoryCatalog, AviationDictionary
 ├── DayDate, FrenchDateResolver, ReminderPlanner (+ OverdueCalculator)
 ├── AnalysisResult (schéma), AnalysisValidator, AnalysisPrompt
