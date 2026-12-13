@@ -10,7 +10,7 @@ export interface CheckItem { id: string; title: string; done: boolean }
 
 export interface Profile { fullName: string; jobTitle: string; sector: string; aircraft: string; headerLine: string }
 
-export type Skin = 'neon' | 'obsidian' | 'hud' | 'titanium'
+export type Skin = 'neon' | 'titanium' | 'hud' | 'obsidian' | 'glass' | 'champagne'
 export type Appearance = 'auto' | 'light' | 'dark'
 
 export interface Settings {

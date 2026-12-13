@@ -11,7 +11,7 @@ import { CARD_IDS } from '../../store/defaults'
 import { SECTIONS } from '../sections'
 import { MEMO_STATUS } from '../../core/model'
 import { BarChart } from './charts'
-import { PHOTOS, heroFor } from '../photos'
+import { PHOTOS } from '../photos'
 
 type CardId = (typeof CARD_IDS)[number]
 type Span = 3 | 4 | 5 | 6 | 7 | 8 | 12
@@ -37,7 +37,6 @@ export function Dashboard({ wide }: { wide: boolean }) {
   const [sizes, setSizes] = useState(() => loadSizes(d.settings.skin))
   const [dragId, setDragId] = useState<string | null>(null)
   const skin = d.settings.skin
-  const mode = document.documentElement.dataset.mode ?? 'dark'
   const st = dashboardStats(t)
   const order = (d.settings.dashboardCards.filter((x) => (CARD_IDS as readonly string[]).includes(x)) as CardId[]).concat(CARD_IDS.filter((x) => !d.settings.dashboardCards.includes(x)))
   const hidden = new Set(d.settings.hiddenCards)
@@ -120,17 +119,16 @@ export function Dashboard({ wide }: { wide: boolean }) {
 
   return (
     <div class={`page ${edit ? 'editing' : ''}`}>
-      <div class="hero-photo" style={{ marginBottom: '16px' }}>
-        <div class="ph" style={{ backgroundImage: `url(${heroFor(skin, mode)})` }} />
+      <div class="hero-over">
         <div class="in">
           <div class="epaulette" aria-hidden="true"><Epaulette /></div>
-          <div class="col grow" style={{ gap: '2px', minWidth: 0 }}>
+          <div class="col" style={{ gap: '2px', minWidth: 0 }}>
             <span class="small muted" style={{ textTransform: 'capitalize' }}>{frLong(t)}</span>
-            <h1 style={{ fontSize: wide ? '2rem' : '1.5rem' }}>{greeting} {d.profile.fullName || 'Captain'}</h1>
-            <span class="small">{d.profile.jobTitle}</span><span class="small muted">{d.profile.sector}</span>
+            <h1 style={{ fontSize: wide ? '2.2rem' : '1.6rem' }}>{greeting} {d.profile.fullName || 'Captain'}</h1>
+            <span class="small" style={{ fontWeight: 600 }}>{d.profile.jobTitle}</span><span class="small muted">{d.profile.sector}</span>
           </div>
-          <button class="hero-bell" onClick={() => navigate('/briefing')} aria-label={`Briefing : ${alerts.length} alerte(s)`}><Icon name="bell" size={22} />{alerts.length > 0 && <span class="dot">{alerts.length}</span>}</button>
         </div>
+        <button class="hero-bell" onClick={() => navigate('/briefing')} aria-label={`Briefing : ${alerts.length} alerte(s)`}><Icon name="bell" size={22} />{alerts.length > 0 && <span class="dot">{alerts.length}</span>}</button>
       </div>
       {empty && <div style={{ marginBottom: '14px' }}><Notice icon="sparkles">Bienvenue ! Touchez le <strong>micro</strong> et parlez librement : l'application propose dossiers, tâches et rappels que vous validez. Pour voir l'application remplie avec des exemples fictifs : <a href="#/parametres?s=data">Paramètres → Données de démonstration</a>.</Notice></div>}
       <div class="kpis" style={{ marginBottom: '16px' }}>

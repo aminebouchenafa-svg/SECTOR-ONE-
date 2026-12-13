@@ -12,14 +12,19 @@ import { getDraft } from '../services/audio'
 import { memosToProcess, openTasks, waitingFollowUps } from '../services/insights'
 import { ContextPanel } from './screens/Dashboard'
 import { Screen } from './screens'
-import { sideFor } from './photos'
+import { sideFor, skinDef } from './photos'
 
 // --- Thème : appliqué sur <html>, mémorisé hors coffre (aucune donnée métier) ----------------
 
 export function applyTheme(skin: string, appearance: string, effects: boolean) {
-  const dark = appearance === 'dark' || (appearance === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
+  // Chaque skin a son propre mode (jour ou nuit) et sa photo de fond plein écran.
+  const def = skinDef(skin)
+  const dark = def.mode === 'dark'
   const el = document.documentElement
-  el.dataset.skin = skin
+  el.dataset.skin = def.id
+  let bg = document.querySelector<HTMLDivElement>('.app-bg')
+  if (!bg) { bg = document.createElement('div'); bg.className = 'app-bg'; bg.setAttribute('aria-hidden', 'true'); document.body.prepend(bg) }
+  bg.style.backgroundImage = `url(${def.bg})`
   el.dataset.mode = dark ? 'dark' : 'light'
   el.dataset.effects = effects ? 'on' : 'off'
   try { localStorage.setItem('so-theme', JSON.stringify({ skin, appearance, effects })) } catch { /* stockage indisponible */ }

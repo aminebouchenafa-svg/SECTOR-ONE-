@@ -49,7 +49,7 @@
   --texture: url('./assets/texturebrushedgold.png'); --texture-opacity: .05;
 }
 /* Champagne (Obsidian en mode jour) */
-[data-skin='obsidian'][data-mode='light'] {
+[data-skin='champagne'] {
   --bg: #FBF4EA; --bg2: #F4E8D8; --card: rgba(255, 251, 245, .78); --card2: rgba(255, 247, 236, .7); --border: rgba(217, 160, 94, .35);
   --text: #2A1D10; --text2: #86705A; --navy: #3B2A16; --accent: #C2691B; --accent2: #E0943F; --accent-ink: #FFFFFF; --chart: #D08A2E; --chart2: #C2691B;
   --page-bg: radial-gradient(1100px 600px at 85% -10%, rgba(251,191,36,.22), transparent 60%), linear-gradient(180deg, #FDF8F0, #F6EADB);
@@ -77,7 +77,7 @@
   --page-bg: radial-gradient(1100px 700px at 80% -10%, rgba(147,197,253,.30), transparent 60%), linear-gradient(160deg, #0E2244, #1B3A64 55%, #0B1830);
   --texture: url('./assets/texturetitanium.png'); --texture-opacity: .05;
 }
-[data-skin='titanium'][data-mode='light'] {
+[data-skin='glass'] {
   --bg: #EAF1FA; --bg2: #DCE7F5; --card: rgba(255,255,255,.62); --card2: rgba(255,255,255,.5); --border: rgba(147,178,214,.45);
   --text: #102341; --text2: #5A6E8C; --accent: #2563EB; --accent2: #0EA5E9; --chart: #3B82F6;
   --page-bg: radial-gradient(1200px 600px at 80% -10%, rgba(125,211,252,.35), transparent 60%), linear-gradient(180deg, #F2F7FD, #E2ECF8);
@@ -424,3 +424,17 @@ table.table { width: 100%; border-collapse: collapse; font-size: .88rem; }
 .commandbar button.mic-big svg { width: 30px; height: 30px; }
 .tabbar .mic-fab { box-shadow: 0 0 0 4px var(--bg), 0 0 26px rgba(249,115,22,.7); }
 @media (max-width: 1100px) { .commandbar kbd { display: none; } }
+
+/* ==== Fond photo plein écran (skin) ======================================================== */
+.app-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background-color: var(--bg); background-size: cover; background-position: top right; background-repeat: no-repeat; }
+.app-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 55%, transparent), transparent 45%); }
+@media (max-width: 899px) { .app-bg { background-size: auto 40vh; background-position: top right; } }
+body::before { z-index: 1; }
+#app > * { position: relative; z-index: 2; }
+.hero-over { position: relative; min-height: 200px; display: flex; align-items: flex-end; padding: 8px 4px 18px; }
+.hero-over .in { display: flex; gap: 18px; align-items: center; }
+.hero-over h1, .hero-over .small { text-shadow: 0 2px 12px color-mix(in srgb, var(--bg) 85%, transparent); }
+.hero-over .hero-bell { top: 4px; right: 0; }
+@media (max-width: 899px) { .hero-over { min-height: 215px; } }
+.sidebar { background: color-mix(in srgb, var(--bg) 72%, transparent) !important; }
+.topbar { background: color-mix(in srgb, var(--bg) 55%, transparent); }

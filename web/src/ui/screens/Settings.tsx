@@ -12,7 +12,8 @@ import { loadDemo, clearDemo } from '../../services/demo'
 import { speechSupported } from '../../services/audio'
 import { exportCSV } from './Reports'
 import { uid } from '../../core/text'
-import type { Appearance, Skin } from '../../store/types'
+import type { Skin } from '../../store/types'
+import { SKIN_DEFS } from '../photos'
 
 const TABS: [string, string, string][] = [['profile', 'Profil', 'person'], ['appearance', "Studio d'apparence", 'brush'], ['security', 'Sécurité', 'lock'], ['backup', 'Sauvegarde et synchronisation', 'refresh'],
   ['privacy', 'Confidentialité', 'shield'], ['rules', 'Rappels et règles', 'bell'], ['categories', 'Catégories', 'grid'], ['dictionary', 'Dictionnaire métier', 'doc'],
@@ -75,37 +76,26 @@ function Profile() {
   )
 }
 
-const SKINS: [Skin, string, string, string[]][] = [
-  ['neon', 'Neon Aviation', 'Bleu nuit, accents cyan, halo discret.', ['#080F19', '#152338', '#3B82F6', '#22D3EE']],
-  ['obsidian', 'Obsidian Gold', 'Noir profond et or brossé, sobre et premium.', ['#0A0A0C', '#17171B', '#D4A64A', '#E9C77B']],
-  ['hud', 'Holographic HUD', 'Instruments, trame et typographie technique. Rail vertical sur iPhone.', ['#04121A', '#082434', '#22D3EE', '#5EEAD4']],
-  ['titanium', 'Titanium Glass', 'Verre dépoli et titane, lumineux.', ['#E9ECF0', '#FFFFFF', '#3A4A5E', '#2563EB']]
-]
-
 function Appearance() {
   const s = getData().settings
   const set = (x: Partial<typeof s>) => mutate((d) => { Object.assign(d.settings, x) })
   return (
     <div class="col gap4">
+      <p class="small muted">Chaque skin reprend une de vos maquettes : couleurs, mode jour ou nuit, et photo de fond. Touchez un skin pour l'appliquer tout de suite à toute l'application.</p>
       <div class="grid">
-        {SKINS.map(([k, name, desc, sw]) => (
-          <button class="card clickable" style={{ textAlign: 'left', outline: s.skin === k ? '2px solid var(--accent)' : undefined }} onClick={() => set({ skin: k })} aria-pressed={s.skin === k}>
-            <div style={{ height: '78px', borderRadius: '12px', background: `linear-gradient(135deg, ${sw[0]}, ${sw[1]})`, position: 'relative', overflow: 'hidden', marginBottom: '10px', border: '1px solid var(--border)' }}>
-              <div style={{ position: 'absolute', left: '12px', top: '12px', width: '60%', height: '12px', borderRadius: '6px', background: sw[2], opacity: 0.85 }} />
-              <div style={{ position: 'absolute', left: '12px', top: '34px', width: '40%', height: '10px', borderRadius: '5px', background: sw[3], opacity: 0.7 }} />
-              <div style={{ position: 'absolute', right: '12px', bottom: '10px', width: '28px', height: '28px', borderRadius: '50%', background: '#F97316' }} />
-            </div>
-            <div class="row between"><strong>{name}</strong>{s.skin === k && <Badge tone="green" icon="✓">Actif</Badge>}</div>
-            <p class="small muted">{desc}</p>
+        {SKIN_DEFS.map((k) => (
+          <button class="card clickable" style={{ textAlign: 'left', padding: '10px', outline: s.skin === k.id ? '3px solid #F97316' : undefined }} onClick={() => set({ skin: k.id as Skin })} aria-pressed={s.skin === k.id}>
+            <div style={{ height: '120px', borderRadius: '12px', backgroundImage: `url(${k.bg})`, backgroundSize: 'cover', backgroundPosition: 'top right', marginBottom: '10px', border: '1px solid var(--border)' }} />
+            <div class="row between"><strong>{k.name}</strong>{s.skin === k.id ? <Badge tone="green" icon="✓">Actif</Badge> : <Badge tone="grey">{k.mode === 'dark' ? 'Nuit' : 'Jour'}</Badge>}</div>
+            <p class="small muted">{k.desc}</p>
           </button>
         ))}
       </div>
       <Card>
         <div class="col gap3">
-          <Field label="Mode"><Select value={s.appearance} options={[['auto', 'Automatique (selon l’appareil)'], ['light', 'Jour'], ['dark', 'Nuit']]} onChange={(v) => set({ appearance: (v ?? 'auto') as Appearance })} /></Field>
-          <Check checked={s.effects} onChange={(v) => set({ effects: v })} label="Textures et halos (désactivez pour économiser la batterie)" />
-          <Btn sm icon="refresh" onClick={() => { set({ skin: 'neon', appearance: 'auto', effects: true }); try { for (const k of Object.keys(localStorage)) if (k.startsWith('so-cards-')) localStorage.removeItem(k) } catch { /* ignore */ } toast('Apparence par défaut restaurée') }}>Restaurer l'apparence par défaut</Btn>
-          <p class="xs muted">Le skin ne modifie aucune donnée. Les réglages système « Réduire les animations » sont respectés. Chaque appareil garde son propre skin.</p>
+          <Check checked={s.effects} onChange={(v) => set({ effects: v })} label="Textures et halos lumineux (désactivez pour économiser la batterie)" />
+          <Btn sm icon="refresh" onClick={() => { set({ skin: 'neon', effects: true }); try { for (const k of Object.keys(localStorage)) if (k.startsWith('so-dash-')) localStorage.removeItem(k) } catch { /* ignore */ } toast('Apparence par défaut restaurée') }}>Restaurer l'apparence par défaut</Btn>
+          <p class="xs muted">Le skin ne modifie aucune donnée. Chaque appareil garde son propre skin. Le tableau de bord mémorise une disposition par skin.</p>
         </div>
       </Card>
     </div>
@@ -175,7 +165,7 @@ function Backup() {
       </Card>
       <Card title="Importer / synchroniser depuis un autre appareil" icon="download">
         <p class="small">Choisissez la sauvegarde exportée depuis votre iPhone, iPad ou PC. Vous pourrez <strong>fusionner</strong> (recommandé : rien n'est perdu, la version la plus récente de chaque élément l'emporte) ou <strong>remplacer</strong>.</p>
-        <label class="btn" style={{ marginTop: '8px' }}><Icon name="download" />{file ? `Sauvegarde du ${new Date(file.createdAt).toLocaleString('fr-FR')}` : 'Choisir le fichier'}<input type="file" class="sr-only" accept=".sectorone,application/octet-stream,application/json" onChange={pick} /></label>
+        <label class="btn" style={{ marginTop: '8px' }}><Icon name="download" />{file ? `Sauvegarde du ${new Date(file.createdAt).toLocaleString('fr-FR')}` : 'Choisir le fichier'}<input type="file" class="sr-only" onChange={pick} /></label>
         {file && !opened && <div class="row" style={{ marginTop: '10px' }}><div class="grow"><TextInput type="password" value={secret} onInput={setSecret} placeholder="Mot de passe ou clé de secours de ce fichier" /></div><Btn kind="primary" disabled={!secret || busy} onClick={openIt}>Ouvrir</Btn></div>}
         {opened && (
           <div class="col" style={{ marginTop: '10px' }}>

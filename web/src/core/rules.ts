@@ -218,34 +218,56 @@ export function lcStatusFrom(raw: string, observation: string, planned: ISODay |
   return planned ? 'PROG' : 'A_PROG'
 }
 
-/** Colonnes attendues : N° ; Matricule ; Nom ; Base ; Dernier LC ; Date prévue ; Statut ; Observation ; Population */
-export function parseLineCheckCSV(text: string, today: ISODay, defaultPop: 'CDB' | 'FO' = 'CDB'): LineCheckImportRow[] {
-  const lines = text.replace(/\r\n/g, '\n').split('\n').filter((l) => l.trim())
-  if (!lines.length) return []
-  const sep = (lines[0].split(';').length >= lines[0].split(',').length) ? ';' : ','
-  const rows: LineCheckImportRow[] = []
-  lines.forEach((line, idx) => {
-    if (idx === 0 && fold(line).includes('nom')) return
-    const cols = splitCSV(line, sep).map((c) => c.trim())
-    if (cols.length < 3) return
-    const col = (i: number) => cols[i] ?? ''
-    const name = col(2)
-    if (!name) return
+/** Repère les colonnes d'après l'en-tête (sinon ordre par défaut :
+ *  N° ; Matricule ; Nom ; Base ; Dernier LC ; Date prévue ; Statut ; Observation ; Population). */
+function lcColumns(header: string[]): Record<string, number> | null {
+  const h = header.map((x) => fold(x))
+  if (!h.some((x) => x.includes('nom'))) return null
+  const find = (...keys: string[]) => h.findIndex((x) => keys.some((k) => x.includes(k)))
+  return {
+    number: find('n°', 'no', 'num'), emp: find('matric'), name: h.findIndex((x) => x.includes('nom') && !x.includes('prenom')), base: find('base', 'escale'),
+    last: find('dernier', 'precedent', 'effectue le'), planned: find('prevu', 'prevue', 'programm', 'date lc', 'date du lc', 'prochain'),
+    status: find('statut', 'etat', 'resultat'), obs: find('observ', 'remarque', 'commentaire'), pop: find('pop', 'fonction', 'qualif', 'grade')
+  }
+}
+
+export function parseLineCheckRows(rows: string[][], today: ISODay, defaultPop: 'CDB' | 'FO' = 'CDB'): LineCheckImportRow[] {
+  const out: LineCheckImportRow[] = []
+  const headerIdx = rows.findIndex((r) => r.some((c) => fold(c).includes('nom')))
+  const map = headerIdx >= 0 ? lcColumns(rows[headerIdx]) : null
+  const pos = map ?? { number: 0, emp: 1, name: 2, base: 3, last: 4, planned: 5, status: 6, obs: 7, pop: 8 }
+  rows.forEach((cols, idx) => {
+    if (idx <= headerIdx) return
+    const col = (i: number) => (i >= 0 ? (cols[i] ?? '').trim() : '')
+    const name = col(pos.name)
+    if (!name || fold(name).includes('nom')) return
     const w: string[] = []
-    const last = parseLcDate(col(4), today), planned = parseLcDate(col(5), today)
+    const last = parseLcDate(col(pos.last), today), planned = parseLcDate(col(pos.planned), today)
     if (last.note) w.push(`Dernier LC : ${last.note}`)
     if (planned.note) w.push(`Date prévue : ${planned.note}`)
     if (last.uncertain) w.push('Dernier LC : lecture incertaine.')
     if (planned.uncertain) w.push('Date prévue : lecture incertaine.')
-    const status = lcStatusFrom(col(6), col(7), planned.date)
+    const status = lcStatusFrom(col(pos.status), col(pos.obs), planned.date)
     if (status === 'OK' && planned.date && planned.date > today) w.push('« OK » indiqué pour une date future : à vérifier.')
-    const pr = fold(col(8))
+    const pr = fold(col(pos.pop))
     const population = pr.startsWith('fo') || pr.includes('copilote') || pr.startsWith('opl') ? 'FO' : pr.startsWith('cdb') || pr.includes('commandant') ? 'CDB' : defaultPop
-    rows.push({ number: parseInt(col(0), 10) || rows.length + 1, employeeNumber: col(1) && col(1) !== '·' ? col(1) : null, name,
-      base: col(3) && col(3) !== '·' ? col(3) : null, population, lastCheck: last.date, lastCheckUncertain: last.uncertain,
-      plannedDate: planned.date, plannedUncertain: planned.uncertain, status, observation: col(7), warnings: w })
+    const emp = col(pos.emp), base = col(pos.base)
+    out.push({ number: parseInt(col(pos.number), 10) || out.length + 1, employeeNumber: emp && emp !== '·' ? emp : null, name,
+      base: base && base !== '·' ? base : null, population, lastCheck: last.date, lastCheckUncertain: last.uncertain,
+      plannedDate: planned.date, plannedUncertain: planned.uncertain, status, observation: col(pos.obs), warnings: w })
   })
-  return rows
+  return out
+}
+
+export function parseLineCheckCSV(text: string, today: ISODay, defaultPop: 'CDB' | 'FO' = 'CDB'): LineCheckImportRow[] {
+  return parseLineCheckRows(csvRows(text), today, defaultPop)
+}
+
+function csvRows(text: string): string[][] {
+  const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n')
+  const first = lines.find((l) => l.trim()) ?? ''
+  const sep = first.split(';').length >= first.split(',').length ? ';' : ','
+  return lines.map((l) => splitCSV(l, sep))
 }
 
 // ---------------------------------------------------------------------------
@@ -315,21 +337,22 @@ export function qtProgress(sessions: { day: ISODay; code: SimCode }[], crew: num
 
 export interface SimImportEntry { day: ISODay; slot: number; instructor: string | null; code: SimCode }
 
-/** Planning à deux lignes par jour : (jour ; date ; instr S1 ; instr S2 …) puis ( ; ; séance S1 ; séance S2 …). */
-export function parseSimPlanningCSV(text: string, today: ISODay): SimImportEntry[] {
-  const lines = text.replace(/\r\n/g, '\n').split('\n')
-  const sep = (lines[0] ?? '').includes(';') ? ';' : ','
+/** Planning à deux lignes par jour : (jour ; date ; instructeur S1 ; S2…) puis ( ; ; séance S1 ; séance S2…).
+ *  Tolérant : la date peut être dans l'une des 4 premières colonnes ; les créneaux sont les colonnes suivantes. */
+export function parseSimPlanningRows(rows: string[][], today: ISODay): SimImportEntry[] {
   const out: SimImportEntry[] = []
   let i = 0
-  while (i < lines.length) {
-    const cols = splitCSV(lines[i], sep)
-    const day = cols.length >= 3 ? parsePlanningDay(cols[1], today) : null
+  while (i < rows.length) {
+    const cols = rows[i]
+    let dateCol = -1, day: ISODay | null = null
+    for (let c = 0; c < Math.min(4, cols.length); c++) { const d = parsePlanningDay(cols[c] ?? '', today); if (d) { dateCol = c; day = d; break } }
     if (day) {
-      const sess = i + 1 < lines.length ? splitCSV(lines[i + 1], sep) : []
-      for (let s = 2; s < Math.max(cols.length, sess.length); s++) {
-        const instr = (cols[s] ?? '').trim()
+      const sess = rows[i + 1] ?? []
+      const nextHasDate = sess.slice(0, 4).some((c) => !!parsePlanningDay(c ?? '', today))
+      if (nextHasDate) { i++; continue }
+      for (let s = dateCol + 1; s < Math.max(cols.length, sess.length); s++) {
         const code = parseSimCode(sess[s] ?? '')
-        if (code) out.push({ day, slot: s - 1, instructor: instr || null, code })
+        if (code) out.push({ day, slot: s - dateCol, instructor: (cols[s] ?? '').trim() || null, code })
       }
       i += 2
     } else i++
@@ -337,8 +360,11 @@ export function parseSimPlanningCSV(text: string, today: ISODay): SimImportEntry
   return out
 }
 
+export function parseSimPlanningCSV(text: string, today: ISODay): SimImportEntry[] { return parseSimPlanningRows(csvRows(text), today) }
+
 function parsePlanningDay(raw: string, today: ISODay): ISODay | null {
-  const s = raw.trim()
+  const s = raw.trim().replace(/^[a-zéû]+\.?\s+/i, '')
+  if (!/^\d/.test(s)) return null
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) { const p = s.slice(0, 10).split('-').map(Number); return makeDay(p[0], p[1], p[2]) }
   const parts = s.split(/[/.]/)
   if (parts.length < 2) return null

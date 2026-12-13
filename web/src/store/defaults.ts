@@ -21,7 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastBackupAt: null,
   groundChecklistTemplate: ["Confirmer l'instructeur", 'Confirmer la salle', 'Vérifier les supports', 'Valider les participants', 'Envoyer les informations', 'Récupérer les documents'],
   onboarded: false,
-  designVersion: 2
+  designVersion: 3
 }
 
 // Dictionnaire métier initial (§29). Termes conservés tels quels, sans définition inventée.
@@ -57,6 +57,11 @@ export function upgrade(d: Partial<AppData>): AppData {
   out.profile = { ...base.profile, ...(d.profile ?? {}) }
   // Nouveau design (v2) : mode nuit par défaut, comme les maquettes ; l'utilisateur peut revenir au mode jour.
   if ((d.settings?.designVersion ?? 1) < 2) { out.settings.appearance = 'dark'; out.settings.dashboardCards = [...CARD_IDS]; out.settings.hiddenCards = []; out.settings.designVersion = 2 }
+  // Design v3 : 6 skins, chacun avec son mode (jour ou nuit) fixé par la maquette correspondante.
+  if (out.settings.designVersion < 3) {
+    if (out.settings.appearance === 'light') out.settings.skin = out.settings.skin === 'obsidian' ? 'champagne' : 'glass'
+    out.settings.designVersion = 3
+  }
   for (const k of Object.keys(base) as (keyof AppData)[]) {
     if (Array.isArray(base[k]) && !Array.isArray(out[k])) (out as unknown as Record<string, unknown>)[k] = []
   }

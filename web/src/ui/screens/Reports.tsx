@@ -115,7 +115,7 @@ function DocSheet({ x, onClose }: { x: DocumentRef | null; onClose: () => void }
         <Field label="Statut"><Select value={v.status} options={[['IN_FORCE', 'En vigueur'], ['DRAFT', 'Projet'], ['SUPERSEDED', 'Remplacé']]} onChange={(t) => set({ status: t ?? 'IN_FORCE' })} /></Field>
         <Field label="Source"><TextInput value={v.source} onInput={(t) => set({ source: t })} /></Field>
         <Field label="Notes" full><TextArea value={v.notes} onInput={(t) => set({ notes: t })} rows={2} /></Field>
-        <div class="full"><label class="btn"><Icon name="upload" />{busy ? 'Chiffrement…' : v.attachmentName ?? 'Joindre un fichier (PDF…)'}<input type="file" class="sr-only" accept=".pdf,application/pdf,image/*,.docx,.xlsx,.csv,.txt" onChange={pick} /></label></div>
+        <div class="full"><label class="btn"><Icon name="upload" />{busy ? 'Chiffrement…' : v.attachmentName ?? 'Joindre un fichier (PDF…)'}<input type="file" class="sr-only" onChange={pick} /></label></div>
       </div>
       <div class="row between" style={{ marginTop: '16px' }}>
         {x ? <Btn kind="danger" icon="trash" onClick={async () => { if (confirmAction('Supprimer ce document et sa pièce jointe ?')) { if (x.attachmentId) await deleteBlob(x.attachmentId); remove('documents', x.id); onClose() } }}>Supprimer</Btn> : <span />}

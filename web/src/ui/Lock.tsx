@@ -159,7 +159,7 @@ function ImportBackup({ onDone, onBack }: { onDone: () => void; onBack: () => vo
     <form class="col gap3" onSubmit={submit}>
       <h2>Importer une sauvegarde</h2>
       <p class="small muted">Choisissez le fichier <span class="mono">.sectorone</span> exporté depuis votre autre appareil, puis saisissez son mot de passe (ou sa clé de secours). Le même mot de passe servira ensuite sur cet appareil.</p>
-      <label class="btn"><Icon name="upload" />{name || 'Choisir le fichier'}<input type="file" accept=".sectorone,application/octet-stream,application/json" class="sr-only" onChange={pick} /></label>
+      <label class="btn"><Icon name="upload" />{name || 'Choisir le fichier'}<input type="file" class="sr-only" onChange={pick} /></label>
       {file && <span class="small muted">Sauvegarde du {new Date(file.createdAt).toLocaleString('fr-FR')}</span>}
       <Field label="Mot de passe ou clé de secours"><TextInput type="password" value={secret} onInput={setSecret} autocomplete="off" /></Field>
       {err && <span class="small" style={{ color: 'var(--red)' }} role="alert">✕ {err}</span>}
