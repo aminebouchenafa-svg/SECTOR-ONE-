@@ -67,7 +67,8 @@ function Ops() {
     <Card>
       <div class="col gap3">
         <Field label="Aérodrome de la carte « Météo & Ops » (code OACI)"><TextInput value={s.opsAirport} onInput={(v) => mutate((d) => { d.settings.opsAirport = v.toUpperCase().slice(0, 4) })} /></Field>
-        <p class="xs muted">Touchez la carte pour ouvrir la météo officielle (METAR) de cet aérodrome dans le navigateur. Seul le code de l'aérodrome est transmis au site météo, et seulement quand vous touchez la carte.</p>
+        <Check checked={!!s.metarOnline} onChange={(v) => mutate((d) => { d.settings.metarOnline = v })} label="METAR en direct dans la carte Météo (connexion à aviationweather.gov)" />
+        <p class="xs muted">Quand cette option est activée, l'application récupère le METAR public de cet aérodrome à l'ouverture puis toutes les 10 minutes. Seul le code OACI est envoyé ; aucune donnée professionnelle. Le METAR n'est pas enregistré sur l'appareil. Touchez la carte pour l'actualiser. Le dessin (soleil, nuages, pluie, orage…) est déduit du METAR par l'application : référez-vous toujours au METAR brut affiché.</p>
         <Field label="Mes infos Ops (une par ligne : NOTAM, consignes…)"><TextArea value={(s.opsNotes ?? []).join('\n')} onInput={(v) => mutate((d) => { d.settings.opsNotes = v.split('\n').map((x) => x.trim()).filter(Boolean) })} rows={5} /></Field>
         <p class="xs muted">Ces lignes sont saisies par vous et s'affichent dans la carte « Infos Ops ». L'application n'invente aucune information opérationnelle.</p>
       </div>

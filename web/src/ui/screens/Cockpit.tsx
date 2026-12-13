@@ -8,6 +8,10 @@ import { today, Empty } from '../kit'
 import logo from '../../assets/ck/logo.jpg'
 import { Epaulette } from '../Epaulette'
 import { pal } from '../colors'
+import { useMetar } from '../../services/metar'
+import { windText } from '../../core/metar'
+import { WeatherIcon } from '../WeatherIcon'
+import { mutate } from '../../store/store'
 import plane from '../../assets/ck/plane.jpg'
 import tower from '../../assets/ck/tower.jpg'
 import cockpit from '../../assets/ck/cockpit.jpg'
@@ -95,12 +99,7 @@ function CockpitHome() {
           ))}
         </section>
         <div class="ck-stack">
-          <button class="ck-card" style={{ all: 'unset', cursor: 'pointer' }} onClick={() => window.open(`https://aviationweather.gov/data/metar/?ids=${encodeURIComponent(d.settings.opsAirport)}`, '_blank', 'noopener')}>
-            <section class="ck-card" style={{ height: '100%', boxSizing: 'border-box' }}>
-              <h3 style={{ marginBottom: '4px' }}>Météo &amp; Ops</h3>
-              <div class="ck-meteo"><Icon name="cloudSun" class="big" /><div><b style={{ fontSize: '1.15em' }}>{d.settings.opsAirport}</b><div style={{ color: '#C9D6EA' }}>Météo officielle (METAR)</div></div><Icon name="chevron" /></div>
-            </section>
-          </button>
+          <MeteoCard />
           <section class="ck-card">
             <h3 style={{ marginBottom: '4px' }}>Infos Ops</h3>
             {ops.length ? ops.slice(0, 2).map((o, i) => <button class="ck-ops" onClick={() => navigate('/parametres?s=ops')}><Icon name={i === 0 ? 'alert' : 'doc'} /><span class="ellipsis">{o}</span><Icon name="chevron" /></button>)
@@ -154,6 +153,42 @@ function CockpitHome() {
         </section>
       </div>
     </main>
+  )
+}
+
+/** Carte Météo : METAR en direct de l'aérodrome choisi, dessin du temps présent. */
+function MeteoCard() {
+  const d = useStore()
+  const icao = d.settings.opsAirport
+  const on = !!d.settings.metarOnline
+  const { metar, error, loading, refresh } = useMetar(icao, on)
+  const enable = () => {
+    if (!confirm(`Afficher le METAR en direct ?\n\nL'application se connectera à aviationweather.gov (service météo public) en envoyant uniquement le code « ${icao} ». Aucune donnée professionnelle n'est transmise. Désactivable dans Paramètres → Météo et infos Ops.`)) return
+    mutate((x) => { x.settings.metarOnline = true })
+  }
+  if (!on) return (
+    <section class="ck-card ck-wx" role="button" tabIndex={0} onClick={enable} style={{ cursor: 'pointer' }}>
+      <h3 style={{ marginBottom: '4px' }}>Météo &amp; Ops <span class="ck-wx-code">{icao}</span></h3>
+      <div class="ck-meteo"><WeatherIcon icon="partly" size={52} /><div style={{ color: '#DCE6F5' }}>Touchez pour afficher le METAR en direct</div><Icon name="chevron" /></div>
+    </section>
+  )
+  return (
+    <section class="ck-card ck-wx" role="button" tabIndex={0} title="Actualiser le METAR" onClick={refresh} style={{ cursor: 'pointer' }}>
+      <h3 style={{ marginBottom: '2px' }}>Météo &amp; Ops <span class="ck-wx-code">{icao}</span>{metar?.time && <small>{metar.time}</small>}</h3>
+      {metar ? (
+        <>
+          <div class="ck-wx-top">
+            <WeatherIcon icon={metar.icon} size={54} />
+            <div style={{ minWidth: 0 }}>
+              <b class="ellipsis" style={{ display: 'block', fontSize: '1.05em' }}>{metar.label}</b>
+              <span class="ck-wx-facts">{windText(metar)}{metar.tempC !== null && ` · ${metar.tempC}°C`}{metar.qnh && ` · Q${metar.qnh}`}{metar.visibilityM !== null && !metar.cavok && ` · ${metar.visibilityM >= 10000 ? '≥10 km' : metar.visibilityM + ' m'}`}</span>
+            </div>
+          </div>
+          <div class="ck-wx-raw">{metar.raw}</div>
+        </>
+      ) : <div class="ck-meteo"><WeatherIcon icon="cloudy" size={48} /><div style={{ color: '#DCE6F5' }}>{loading ? 'Chargement du METAR…' : error ?? `Aucun METAR récent pour ${icao}`}</div><span /></div>}
+      {metar && error && <div class="xs" style={{ color: '#FFB347' }}>{error} — dernier METAR reçu affiché</div>}
+    </section>
   )
 }
 

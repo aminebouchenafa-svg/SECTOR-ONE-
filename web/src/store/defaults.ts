@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   designVersion: 4,
   opsAirport: 'DAAT',
+  metarOnline: false,
   opsNotes: []
 }
 

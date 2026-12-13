@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.8.0 — METAR en direct
+- Carte « Météo & Ops » : METAR de l'aérodrome choisi, affiché en clair (vent, rafales, température, QNH, visibilité) et en brut, actualisé toutes les 10 minutes ou d'un toucher.
+- Dessin du temps présent déduit du METAR (soleil, peu nuageux, couvert, pluie, averses, bruine, neige, orage, brouillard, vent fort, sable).
+- Connexion à aviationweather.gov activée par l'utilisateur (consentement dans l'application, désactivable dans Paramètres) ; seul le code OACI est envoyé ; METAR gardé en mémoire uniquement.
+- Décodage METAR en code déterministe, testé.
+
 ## 1.7.1 — iPad en fenêtre étroite
 - L'iPad garde toujours le Command Center, même en Split View ou en fenêtre réduite (la mise en page iPhone est réservée aux écrans de moins de 700 points).
 - Command Center sur deux colonnes quand la fenêtre est étroite ; tuile « Priorités » de l'iPhone à hauteur fixe.

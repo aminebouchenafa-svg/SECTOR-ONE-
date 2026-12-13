@@ -32,6 +32,8 @@ export interface Settings {
   onboarded: boolean
   designVersion: number
   opsAirport: string
+  /** METAR en direct (aviationweather.gov) — activé par l'utilisateur ; seul le code OACI est envoyé. */
+  metarOnline: boolean
   opsNotes: string[]
 }
 
