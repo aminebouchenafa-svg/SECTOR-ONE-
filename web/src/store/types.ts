@@ -36,6 +36,8 @@ export interface Settings {
   metarOnline: boolean
   /** Aérodromes choisis récemment pour la carte Météo. */
   opsRecent?: string[]
+  /** Dernier METAR reçu (donnée publique), affiché hors connexion. */
+  lastMetar?: { icao: string; raw: string; at: string }
   opsNotes: string[]
 }
 

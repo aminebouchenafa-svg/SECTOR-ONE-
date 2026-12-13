@@ -45,4 +45,10 @@ async function checkVersion() {
   } catch { /* hors ligne */ }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void checkVersion() })
-addEventListener('load', () => { void checkVersion() })
+addEventListener('load', () => { void checkVersion(); void precache() })
+
+/** Demande au service worker d'enregistrer toute l'interface pour le mode hors connexion. */
+async function precache() {
+  if (!import.meta.env.PROD || !navigator.onLine || !('serviceWorker' in navigator)) return
+  try { const reg = await navigator.serviceWorker.ready; reg.active?.postMessage({ type: 'precache' }) } catch { /* sans effet */ }
+}

@@ -163,7 +163,7 @@ function MeteoCard() {
   const d = useStore()
   const icao = d.settings.opsAirport
   const on = !!d.settings.metarOnline
-  const { metar, error, loading, refresh } = useMetar(icao, on)
+  const { metar, fetchedAt, error, loading, refresh } = useMetar(icao, on)
   const [pick, setPick] = useState(false)
   const chip = <button class="ck-wx-code" title="Changer d'aérodrome" aria-label={`Aérodrome ${icao} : changer`} onClick={(e) => { e.stopPropagation(); setPick(true) }}>{icao} ▾</button>
   const sheet = pick && createPortal(<AirportSheet current={icao} onClose={() => setPick(false)} />, document.body)
@@ -193,7 +193,7 @@ function MeteoCard() {
           <div class="ck-wx-raw">{metar.raw}</div>
         </>
       ) : <div class="ck-meteo"><WeatherIcon icon="cloudy" size={48} /><div style={{ color: '#DCE6F5' }}>{loading ? 'Chargement du METAR…' : error ?? `Aucun METAR récent pour ${icao}`}</div><span /></div>}
-      {metar && error && <div class="xs" style={{ color: '#FFB347' }}>{error} — dernier METAR reçu affiché</div>}
+      {metar && error && <div class="xs" style={{ color: '#FFB347' }}>{error} — dernier METAR reçu{fetchedAt ? ` (${new Date(fetchedAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})` : ''}</div>}
       {sheet}
     </section>
   )

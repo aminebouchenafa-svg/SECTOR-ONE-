@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.9.0 — Hors connexion complet
+- À chaque ouverture en ligne, toute l'interface est enregistrée sur l'appareil (y compris lecture PDF / Excel / Numbers et images) : l'application s'ouvre et fonctionne entièrement sans réseau.
+- Correction : hors connexion, les fichiers en cache n'étaient pas retrouvés (en-tête Vary) → page blanche.
+- Météo : le dernier METAR reçu est conservé (chiffré) et affiché hors connexion, avec son heure.
+- Vérifié dans Chromium : rechargement hors ligne, déverrouillage, navigation, import PDF.
+
 ## 1.8.1 — Choix de l'aérodrome depuis la carte Météo
 - Toucher le code OACI de la carte ouvre la liste des aérodromes (Algérie, France), les récents, ou la saisie libre d'un code.
 
