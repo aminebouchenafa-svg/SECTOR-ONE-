@@ -187,7 +187,12 @@ export interface SimSession extends Base {
   status: SimStatus
   reason: string
   history: HistoryEntry[]
+  /** 'import' : séance issue d'un planning importé (remplaçable par l'import suivant). */
+  source?: 'import' | 'manual'
 }
+
+/** Composition d'un équipage en QT (PEQ) — saisie par l'utilisateur. */
+export interface Peq extends Base { crew: number; members: string[]; notes: string }
 
 export type SwapStatus = 'REQUESTED' | 'PENDING' | 'CONFIRMED' | 'APPLIED' | 'REFUSED' | 'CANCELLED'
 export interface SimSwap extends Base {
@@ -286,6 +291,7 @@ export interface AppData {
   lineChecks: LineCheck[]
   simSessions: SimSession[]
   simSwaps: SimSwap[]
+  peqs: Peq[]
   tracks: Track[]
   courses: GroundCourse[]
   projects: Project[]

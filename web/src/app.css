@@ -620,3 +620,62 @@ body::before { z-index: 1; }
 .ck { padding-top: calc(max(env(safe-area-inset-top, 0px), 24px) + 22px); }
 .ck-content .page { padding-top: 4px !important; }
 .ck-main { padding-top: 0; }
+
+/* ==== 1.7 — Lisibilité et code couleur =================================================== */
+/* Police plus grande partout (16 → 17 px ; 18 px sur grand écran). */
+body { font-size: 17px; }
+@media (min-width: 900px) { html { font-size: 17.5px; } body { font-size: 17.5px; } }
+.small { font-size: .9rem; }
+.xs { font-size: .8rem; }
+.table th { font-size: .8rem; color: #D6E2F3; padding: 11px 10px; }
+.table td { padding: 11px 10px; }
+.chip { font-size: .85rem; padding: 5px 11px; }
+
+/* Command Center : police système partout (le skin HUD ne remplace plus par une police « machine à écrire »),
+   pages intérieures plus claires et plus contrastées. */
+.ck, .ck h1, .ck h2, .ck h3, .ck h4, .ck .stat .v, .ck .kpi .n { font-family: var(--font); }
+.ck { --ck-card: rgba(16, 34, 66, .88); }
+.ck-content { --bg2: #172B4B; --card: rgba(24, 44, 78, .94); --card2: rgba(30, 54, 94, .92); --border: rgba(130, 180, 250, .34);
+  --text: #F5F9FF; --text2: #C8D5E8; color: var(--text); }
+.ck-content h1 { font-size: 1.9rem; }
+.ck-content .card { background: var(--card); }
+.ck-content .table td { color: #F1F6FF; }
+
+/* Onglets segmentés : une couleur par onglet (avec libellé). */
+.seg button { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--c, var(--accent)) 70%, transparent); border-radius: 9px; font-size: .92rem; padding: 7px 14px; color: var(--text); }
+.seg button.on { background: var(--c, var(--accent)); color: #fff; font-weight: 700; box-shadow: 0 0 14px color-mix(in srgb, var(--c, var(--accent)) 55%, transparent); text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.ph .seg button { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--c) 70%, transparent); }
+.ph .seg button.on { background: var(--c); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 55%, transparent); }
+
+/* Menu latéral : chaque élément sélectionné a sa propre couleur. */
+.ck-item { --c: #FFB347; }
+.ck-item svg { color: var(--c); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 55%, transparent)); }
+.ck-item.on { border-color: var(--c); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 50%, transparent), color-mix(in srgb, var(--c) 18%, transparent));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 12px color-mix(in srgb, var(--c) 30%, transparent); }
+.ck-item.on svg { color: #fff; filter: drop-shadow(0 0 6px var(--c)); }
+.ck-kpi .n, .ck-kpi.b .n { color: var(--k); }
+
+/* Simulateur : colonnes de créneaux teintées, séances colorées par PEQ / récurrent. */
+.sim-slot-h { border-top: 4px solid var(--c); background: color-mix(in srgb, var(--c) 20%, var(--bg2)) !important; color: #fff !important; }
+.sim-slot-c { background: color-mix(in srgb, var(--c) 7%, transparent); border-left: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
+.sim-chip { display: block; width: 100%; text-align: left; padding: 7px 9px; margin-bottom: 5px; border-radius: 10px; cursor: pointer; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--k) 60%, transparent); border-left: 5px solid var(--k); background: color-mix(in srgb, var(--k) 22%, rgba(10,20,40,.6)); font: inherit; }
+.sim-chip b { display: block; font-size: .92rem; }
+.sim-chip .m { display: block; font-size: .78rem; color: #DCE6F5; }
+.sim-chip.x b { text-decoration: line-through; opacity: .7; }
+.sim-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.sim-legend span { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; padding: 4px 10px; border-radius: 99px; background: color-mix(in srgb, var(--k) 20%, transparent); border: 1px solid color-mix(in srgb, var(--k) 55%, transparent); }
+.sim-legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--k); }
+.slot-pill { display: inline-block; min-width: 32px; text-align: center; font-weight: 700; font-size: .8rem; padding: 3px 8px; border-radius: 8px; background: var(--c); color: #0B1220; }
+tr.colored td:first-child { box-shadow: inset 5px 0 0 var(--k); }
+.name-link { all: unset; cursor: pointer; font-weight: 700; color: #7CC4FF; text-decoration: underline; text-decoration-color: rgba(124,196,255,.45); text-underline-offset: 3px; }
+.name-link:hover { color: #A9D8FF; }
+.peq-members { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.ck-bar { --k: #3B9CFF; }
+.ck-bar svg { color: var(--k); }
+.ck-bar .tr div, .ck-bar.o .tr div { background: var(--k); box-shadow: 0 0 10px var(--k); }
+/* Onglets construits à la main : même code couleur par position. */
+.seg button:nth-child(1) { --c: #3B9CFF; } .seg button:nth-child(2) { --c: #22C55E; } .seg button:nth-child(3) { --c: #FF9A1F; }
+.seg button:nth-child(4) { --c: #A970FF; } .seg button:nth-child(5) { --c: #F472B6; } .seg button:nth-child(6) { --c: #FACC15; }
+.seg button:nth-child(7) { --c: #22D3EE; } .seg button:nth-child(8) { --c: #2DD4BF; }
+.name-link { white-space: nowrap; }

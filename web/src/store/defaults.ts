@@ -44,7 +44,7 @@ export function emptyData(): AppData {
     settings: structuredClone(DEFAULT_SETTINGS),
     categories: structuredClone(CATEGORY_CATALOG).map((c, i) => ({ ...c, active: true, sortOrder: i })),
     cases: [], tasks: [], notes: [], memos: [], events: [], reminders: [], followUps: [], people: [], lineChecks: [],
-    simSessions: [], simSwaps: [], tracks: [], courses: [], projects: [], documents: [],
+    simSessions: [], simSwaps: [], peqs: [], tracks: [], courses: [], projects: [], documents: [],
     dictionary: seedDictionary(now),
     templates: [{ id: 'tpl-ground', createdAt: now, updatedAt: now, name: 'Organisation d’un cours au sol', items: [...DEFAULT_SETTINGS.groundChecklistTemplate] }],
     activity: []

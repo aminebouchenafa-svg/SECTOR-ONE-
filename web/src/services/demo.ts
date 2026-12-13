@@ -49,7 +49,10 @@ export function loadDemo() {
     }
     const s1 = sim(addDays(t, -2), 1, 'PEQ 7 FBS 1', 'INSTR A', '05:20', '09:20'), s2 = sim(addDays(t, 1), 2, 'PEQ 7 FBS 2', 'INSTR B', '09:30', '13:30')
     const s3 = sim(addDays(t, 8), 3, 'CDB:BENALI+FO:ALPHA', 'INSTR C', '13:40', '17:40'), s4 = sim(addDays(t, 10), 3, 'CDB:AMRANI+FO:BRAVO', 'INSTR A', '13:40', '17:40')
-    d.simSessions.unshift(s1, s2, s3, s4)
+    const s5 = sim(addDays(t, 2), 1, 'PEQ 8 FBS 1', 'INSTR B', '05:20', '09:20'), s6 = sim(addDays(t, 3), 4, 'PEQ 8 FBS 2', 'INSTR C', '18:00', '22:00')
+    d.simSessions.unshift(s1, s2, s3, s4, s5, s6)
+    d.peqs.unshift({ id: uid(), ...b, crew: 7, members: ['CDB STAGIAIRE UN', 'OPL STAGIAIRE DEUX'], notes: 'Composition fictive (démo).' },
+      { id: uid(), ...b, crew: 8, members: ['CDB STAGIAIRE TROIS', 'OPL STAGIAIRE QUATRE'], notes: '' })
     d.simSwaps.unshift({ id: uid(), ...b, sessionAId: s3.id, sessionBId: s4.id, proposedDate: null, requestDate: addDays(t, -1), people: ['Cdt Benali', 'Cdt Amrani'], instructorOk: true, programmingOk: false, peopleOk: false, status: 'PENDING', notes: '', history: h('Demande de permutation (démo)') })
     const steps = (n: number, done: number) => Array.from({ length: n }, (_, k) => ({ n: k + 1, date: k < done ? addDays(t, -30 + k * 6) : null, instructor: k < done ? 'INSTR A' : '', status: (k < done ? 'DONE' : k === done ? 'PLANNED' : 'TODO') as 'DONE' | 'PLANNED' | 'TODO', comment: '' }))
     d.tracks.unshift(

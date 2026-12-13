@@ -225,7 +225,11 @@ function lcColumns(header: string[]): Record<string, number> | null {
   if (!h.some((x) => x.includes('nom'))) return null
   const find = (...keys: string[]) => h.findIndex((x) => keys.some((k) => x.includes(k)))
   return {
-    number: find('n°', 'no', 'num'), emp: find('matric'), name: h.findIndex((x) => x.includes('nom') && !x.includes('prenom')), base: find('base', 'escale'),
+    number: h.findIndex((x) => /^(n°|n °|no\b|num|#)/.test(x)), emp: find('matric'),
+    // « Nom », « Nom et prénom », « Nom Prénom » : colonne du nom ; « Prénom » seul : colonne complémentaire.
+    name: (() => { const i = h.findIndex((x) => /\bnom\b/.test(x) && !x.startsWith('prenom')); return i >= 0 ? i : find('pilote', 'pnt', 'equipage') })(),
+    first: h.findIndex((x) => x.startsWith('prenom')),
+    base: find('base', 'escale'),
     last: find('dernier', 'precedent', 'effectue le'), planned: find('prevu', 'prevue', 'programm', 'date lc', 'date du lc', 'prochain'),
     status: find('statut', 'etat', 'resultat'), obs: find('observ', 'remarque', 'commentaire'), pop: find('pop', 'fonction', 'qualif', 'grade')
   }
@@ -239,8 +243,9 @@ export function parseLineCheckRows(rows: string[][], today: ISODay, defaultPop: 
   rows.forEach((cols, idx) => {
     if (idx <= headerIdx) return
     const col = (i: number) => (i >= 0 ? (cols[i] ?? '').trim() : '')
-    const name = col(pos.name)
-    if (!name || fold(name).includes('nom')) return
+    const first = 'first' in pos ? col((pos as Record<string, number>).first) : ''
+    const name = [col(pos.name), first].filter(Boolean).join(' ')
+    if (!name || /^(nom|nom et prenom|nom prenom)$/.test(fold(name))) return
     const w: string[] = []
     const last = parseLcDate(col(pos.last), today), planned = parseLcDate(col(pos.planned), today)
     if (last.note) w.push(`Dernier LC : ${last.note}`)
@@ -417,4 +422,61 @@ export function parseRosterRows(rows: string[][]): RosterRow[] {
     out.push({ lastName, firstName, employeeNumber: c(col.emp), rank, role, base: c(col.base), aircraftType: c(col.type) || 'B737', warnings })
   })
   return out
+}
+
+// ---------------------------------------------------------------------------
+// Planning simulateur : fenêtre d'affichage et import mensuel.
+
+/** Fenêtre affichée : du 1er jour du mois (M − 2) au dernier jour du mois (M + 1). */
+export function simWindow(t: ISODay): { from: ISODay; to: ISODay } {
+  const first = t.slice(0, 8) + '01'
+  const from = addMonths(first, -2)
+  const to = addDays(addMonths(first, 2), -1)
+  return { from, to }
+}
+
+export interface SimLike { id: string; date: ISODay; slot: number | null; code: string; status: string; source?: 'import' | 'manual'; history: { text: string }[]; deleted?: boolean }
+
+/** Une séance issue d'un import précédent (champ source, ou historique « Importée… » des versions antérieures). */
+export const isImportedSession = (s: SimLike) => s.source === 'import' || (s.source === undefined && /^import/i.test(s.history[0]?.text ?? ''))
+
+/** Import mensuel : pour chaque jour présent dans le nouveau fichier, les séances importées précédemment et non modifiées
+ *  (statut « Programmé », sans permutation en cours) sont remplacées. Les séances saisies à la main ou modifiées sont conservées.
+ *  Les jours antérieurs à la fenêtre d'affichage sont ignorés. */
+export function planSimImport(existing: SimLike[], entries: SimImportEntry[], t: ISODay, lockedIds: Set<string> = new Set()) {
+  const { from } = simWindow(t)
+  const fresh = entries.filter((e) => e.day >= from)
+  const days = new Set(fresh.map((e) => e.day))
+  const key = (d: string, slot: number | null, code: string) => `${d}|${slot ?? ''}|${fold(code)}`
+  const live = existing.filter((s) => !s.deleted && days.has(s.date))
+  const replaceable = (s: SimLike) => isImportedSession(s) && s.status === 'SCHEDULED' && !lockedIds.has(s.id)
+  const wanted = new Set(fresh.map((e) => key(e.day, e.slot, e.code.raw)))
+  const remove = live.filter((s) => replaceable(s) && !wanted.has(key(s.date, s.slot, s.code))).map((s) => s.id)
+  const present = new Set(live.filter((s) => !remove.includes(s.id)).map((s) => key(s.date, s.slot, s.code)))
+  const seen = new Set<string>()
+  const add = fresh.filter((e) => { const k = key(e.day, e.slot, e.code.raw); if (present.has(k) || seen.has(k)) return false; seen.add(k); return true })
+  return { add, remove, skippedOld: entries.length - fresh.length, days: days.size }
+}
+
+// ---------------------------------------------------------------------------
+// Doublons dans les listes importées (effectif, classement, Line Checks).
+
+/** Supprime les doublons d'un import d'effectif : même matricule, ou même nom + prénom (sans accents ni casse). */
+export function dedupeRoster(rows: RosterRow[]): { rows: RosterRow[]; removed: number } {
+  const seen = new Set<string>()
+  const out: RosterRow[] = []
+  for (const r of rows) {
+    const keys = [r.employeeNumber.trim() ? `m:${fold(r.employeeNumber)}` : '', `n:${fold(r.lastName)}|${fold(r.firstName)}`].filter(Boolean)
+    if (keys.some((k) => seen.has(k))) continue
+    keys.forEach((k) => seen.add(k)); out.push(r)
+  }
+  return { rows: out, removed: rows.length - out.length }
+}
+
+/** Doublons d'un import Line Checks : même pilote (nom + population) — la dernière ligne du fichier l'emporte. */
+export function dedupeLineChecks(rows: LineCheckImportRow[]): { rows: LineCheckImportRow[]; removed: number } {
+  const map = new Map<string, LineCheckImportRow>()
+  for (const r of rows) { const k = `${fold(r.employeeNumber || r.name)}|${r.population}`; map.delete(k); map.set(k, r) }
+  const out = [...map.values()]
+  return { rows: out, removed: rows.length - out.length }
 }

@@ -15,17 +15,53 @@ export function itemsToRows(items: TextItem[], tolY = 3): string[][] {
     const line = lines.find((l) => Math.abs(l[0].y - it.y) <= tolY)
     if (line) line.push(it); else lines.push([it])
   }
-  lines.forEach((l) => l.sort((a, b) => a.x - b.x))
-  // 2. Colonnes : on part de la ligne d'en-tête (celle qui contient « nom »), sinon de la ligne la plus fournie.
-  const header = lines.find((l) => l.some((i) => /\bnom\b/i.test(i.str))) ?? [...lines].sort((a, b) => b.length - a.length)[0]
-  const starts: number[] = []
-  for (const it of mergeClose(header)) if (!starts.some((s) => Math.abs(s - it.x) < 6)) starts.push(it.x)
-  starts.sort((a, b) => a - b)
-  const colOf = (x: number) => { let c = 0; for (let k = 0; k < starts.length; k++) if (x >= starts[k] - 8) c = k; return c }
-  return lines.map((l) => {
-    const row: string[] = Array(starts.length).fill('')
-    for (const it of mergeClose(l)) { const c = colOf(it.x); row[c] = row[c] ? `${row[c]} ${it.str.trim()}` : it.str.trim() }
-    return row
+  const merged = lines.map((l) => mergeClose(l.sort((a, b) => a.x - b.x)))
+  // 2. En-tête : la ligne qui contient « nom » (sinon la plus fournie), complétée par une éventuelle
+  //    seconde ligne d'en-tête juste au-dessus ou en dessous (titres sur deux lignes, sans chiffres).
+  let hi = merged.findIndex((l) => l.some((i) => /\bnom\b/i.test(i.str)))
+  if (hi < 0) hi = merged.reduce((best, l, i) => (l.length > merged[best].length ? i : best), 0)
+  const head: TextItem[] = merged[hi].map((i) => ({ ...i, str: i.str.trim() }))
+  const used = new Set([hi])
+  for (const j of [hi - 1, hi + 1]) {
+    const l = merged[j]
+    if (!l || Math.abs(l[0].y - merged[hi][0].y) > 12 || l.some((i) => /\d/.test(i.str)) || l.length > head.length) continue
+    used.add(j)
+    for (const it of l) {
+      const h = head.find((h) => it.x < h.x + h.w && h.x < it.x + it.w)
+      if (h) {
+        h.str = j < hi ? `${it.str.trim()} ${h.str}` : `${h.str} ${it.str.trim()}`
+        const r = Math.max(h.x + h.w, it.x + it.w); h.x = Math.min(h.x, it.x); h.w = r - h.x
+      } else head.push({ ...it, str: it.str.trim() })
+    }
+  }
+  head.sort((a, b) => a.x - b.x)
+  // 3. Frontières de colonnes : dans l'intervalle entre deux titres, là où le texte des données est le plus
+  //    rare (gère les titres centrés au-dessus de données alignées à gauche, et inversement).
+  const data = merged.filter((_, i) => i > hi && !used.has(i)).flat()
+  const cover = (x: number) => data.reduce((n, it) => n + (x >= it.x && x <= it.x + it.w ? 1 : 0), 0)
+  const bounds: number[] = []
+  for (let k = 0; k < head.length - 1; k++) {
+    const lo = head[k].x + head[k].w, up = head[k + 1].x
+    if (up - lo < 2) { bounds.push((lo + up) / 2); continue }
+    const xs: number[] = []
+    for (let x = lo; x <= up; x += 1) xs.push(x)
+    const cs = xs.map(cover), min = Math.min(...cs)
+    let bestA = 0, bestLen = -1
+    for (let k2 = 0; k2 < xs.length; ) {
+      if (cs[k2] !== min) { k2++; continue }
+      let e = k2; while (e + 1 < xs.length && cs[e + 1] === min) e++
+      if (e - k2 > bestLen) { bestLen = e - k2; bestA = k2 }
+      k2 = e + 1
+    }
+    bounds.push((xs[bestA] + xs[bestA + bestLen]) / 2)
+  }
+  const colOf = (it: TextItem) => { const c = it.x + it.w / 2; let k = 0; while (k < bounds.length && c > bounds[k]) k++; return k }
+  return merged.flatMap((l, i) => {
+    if (i === hi) return [head.map((h) => h.str)]
+    if (used.has(i)) return []
+    const row: string[] = Array(head.length).fill('')
+    for (const it of l) { const c = colOf(it); const t = it.str.trim(); row[c] = row[c] ? `${row[c]} ${t}` : t }
+    return [row]
   })
 }
 

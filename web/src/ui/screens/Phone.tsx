@@ -1,3 +1,4 @@
+import { sessionColor } from '../colors'
 import { useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { Icon } from '../icons'
@@ -51,7 +52,7 @@ export function PhoneHome() {
         <Icon name="chevron" />
       </button>
       <div class="ph-tiles">
-        <Tile icon="calendarCheck" l="Tâches" n={st.tasks} go="/taches" />
+        <Tile icon="calendarCheck" l="Tâches" n={st.tasks} go="/taches" c="#22C55E" />
         <Tile icon="folder" l="Dossiers" n={st.cases} go="/dossiers" c="#22D3EE" />
         <Tile icon="calendarDots" l="Échéances" n={deadlines} go="/agenda" c="#FFC857" />
         <Tile icon="reply" l="Relances" n={waitingFollowUps().length} go="/relances" c="#E879F9" />
@@ -133,7 +134,7 @@ export function PhoneAgenda({ route, full }: { route: Route; full: () => JSX.Ele
       {range.map((day) => {
         const items = [
           ...evs.filter((e) => e.date === day).map((e) => ({ id: e.id, time: e.startTime ?? '—', title: e.title, sub: e.location, c: category(e.category)?.color ?? '#3B82F6', cancelled: e.status === 'CANCELLED', open: () => openSheet({ type: 'event', id: e.id }) })),
-          ...list('simSessions').filter((s) => s.date === day && s.status !== 'CANCELLED').map((s) => ({ id: s.id, time: s.start ?? '—', title: `Simulateur – ${s.code}`, sub: s.participants.join(' / '), c: '#FF8A00', cancelled: false, open: () => navigate(`/simulateur?d=${day}`) })),
+          ...list('simSessions').filter((s) => s.date === day && s.status !== 'CANCELLED').map((s) => ({ id: s.id, time: s.start ?? '—', title: `Simulateur – ${s.code}`, sub: s.participants.join(' / '), c: sessionColor(s), cancelled: false, open: () => navigate(`/simulateur?d=${day}`) })),
           ...list('tasks').filter((x) => isOpenTask(x.status) && x.dueDate === day).map((x) => ({ id: x.id, time: x.dueTime ?? '☐', title: x.title, sub: 'Échéance de tâche', c: '#22D3EE', cancelled: false, open: () => openSheet({ type: 'task', id: x.id }) }))
         ].sort((a, b) => a.time.localeCompare(b.time))
         if (mode === 'week' && !items.length) return null

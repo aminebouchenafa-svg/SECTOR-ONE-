@@ -7,6 +7,7 @@ import { briefingLines, dashboardStats, last7Days, nextActivity } from '../../se
 import { today, Empty } from '../kit'
 import logo from '../../assets/ck/logo.jpg'
 import { Epaulette } from '../Epaulette'
+import { pal } from '../colors'
 import plane from '../../assets/ck/plane.jpg'
 import tower from '../../assets/ck/tower.jpg'
 import cockpit from '../../assets/ck/cockpit.jpg'
@@ -15,16 +16,16 @@ import simulator from '../../assets/ck/simulator.jpg'
 // Reproduction du modèle de référence fourni par l'utilisateur (iPad / PC).
 // Tous les chiffres sont calculés à partir des données enregistrées ; rien n'est inventé.
 
-export const CK_NAV: { label: string; icon: string; route: string; match: (p: string) => boolean }[] = [
-  { label: 'Accueil', icon: 'home', route: '/', match: (p) => p === '/' },
-  { label: 'Formation', icon: 'plane', route: '/formation', match: (p) => /^\/(formation|simulateur|suivi\/(line|pl)|line-checks|projets|documentation)/.test(p) },
-  { label: 'Équipages', icon: 'headset', route: '/personnel', match: (p) => p.startsWith('/personnel') },
-  { label: 'Planification', icon: 'calendarDots', route: '/planification', match: (p) => /^\/(planification|agenda|taches|rappels|relances|briefing|notes|memos|boite|enregistrer|assistant|recherche)/.test(p) },
-  { label: 'Suivi & Évaluations', icon: 'statsUp', route: '/suivi-evaluations', match: (p) => /^\/(suivi-evaluations|suivi\/eval)/.test(p) },
-  { label: 'Dossiers', icon: 'doc', route: '/dossiers', match: (p) => p.startsWith('/dossiers') || p.startsWith('/archives') },
-  { label: 'Cours au sol', icon: 'layers', route: '/cours-sol', match: (p) => p.startsWith('/cours-sol') },
-  { label: 'Rapports', icon: 'chart', route: '/rapports', match: (p) => p.startsWith('/rapports') },
-  { label: 'Paramètres', icon: 'gear', route: '/parametres', match: (p) => p.startsWith('/parametres') }
+export const CK_NAV: { label: string; icon: string; route: string; color?: string; match: (p: string) => boolean }[] = [
+  { label: 'Accueil', color: '#FF9A1F', icon: 'home', route: '/', match: (p) => p === '/' },
+  { label: 'Formation', color: '#3B9CFF', icon: 'plane', route: '/formation', match: (p) => /^\/(formation|simulateur|suivi\/(line|pl)|line-checks|projets|documentation)/.test(p) },
+  { label: 'Équipages', color: '#22C55E', icon: 'headset', route: '/personnel', match: (p) => p.startsWith('/personnel') },
+  { label: 'Planification', color: '#A970FF', icon: 'calendarDots', route: '/planification', match: (p) => /^\/(planification|agenda|taches|rappels|relances|briefing|notes|memos|boite|enregistrer|assistant|recherche)/.test(p) },
+  { label: 'Suivi & Évaluations', color: '#F472B6', icon: 'statsUp', route: '/suivi-evaluations', match: (p) => /^\/(suivi-evaluations|suivi\/eval)/.test(p) },
+  { label: 'Dossiers', color: '#FACC15', icon: 'doc', route: '/dossiers', match: (p) => p.startsWith('/dossiers') || p.startsWith('/archives') },
+  { label: 'Cours au sol', color: '#22D3EE', icon: 'layers', route: '/cours-sol', match: (p) => p.startsWith('/cours-sol') },
+  { label: 'Rapports', color: '#2DD4BF', icon: 'chart', route: '/rapports', match: (p) => p.startsWith('/rapports') },
+  { label: 'Paramètres', color: '#94A3B8', icon: 'gear', route: '/parametres', match: (p) => p.startsWith('/parametres') }
 ]
 
 export function CockpitShell({ route, children, onLock }: { route: Route; children: ComponentChildren; onLock: () => void }) {
@@ -35,7 +36,7 @@ export function CockpitShell({ route, children, onLock }: { route: Route; childr
         <div class="ck-nav">
           {CK_NAV.map((n) => {
             const on = n.match(route.path)
-            return <button class={`ck-item ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => navigate(n.route)}><Icon name={n.icon} /><span>{n.label}</span></button>
+            return <button class={`ck-item ${on ? 'on' : ''}`} style={{ '--c': n.color } as JSX.CSSProperties} aria-current={on ? 'page' : undefined} onClick={() => navigate(n.route)}><Icon name={n.icon} /><span>{n.label}</span></button>
           })}
           <button class="ck-item" onClick={onLock} style={{ borderBottom: 0, opacity: .75 }}><Icon name="lock" /><span>Verrouiller</span></button>
         </div>
@@ -53,7 +54,8 @@ function CockpitHome() {
   const alerts = briefingLines(t)
   const name = d.profile.fullName || 'Captain'
   const total = st.activity.reduce((a, b) => a + b.value, 0)
-  const ACT_COLORS = ['#2E9BFF', '#FF9A1F', '#22C7F5', '#A970FF']
+  const ACT_COLORS = ['#3B9CFF', '#FF9A1F', '#22C55E', '#A970FF']
+  const DL_COLORS = ['#FF9A1F', '#3B9CFF', '#A970FF', '#22C55E']
   const maxDl = Math.max(1, ...st.deadlines.map((x) => x.value))
   const next = nextActivity(t)
   const ops = d.settings.opsNotes ?? []
@@ -70,10 +72,10 @@ function CockpitHome() {
       </div>
 
       <div class="ck-kpis">
-        <Kpi o icon="calendarDots" label="Priorités" n={st.priorities} go="/briefing" />
-        <Kpi icon="calendarCheck" label="Tâches" n={st.tasks} go="/taches?v=all" />
-        <Kpi o icon="plane" label="Simulateur" n={st.simUpcoming} go="/simulateur" />
-        <Kpi icon="folder" label="Dossiers" n={st.cases} go="/dossiers" />
+        <Kpi c="#FF9A1F" icon="calendarDots" label="Priorités" n={st.priorities} go="/briefing" />
+        <Kpi c="#3B9CFF" icon="calendarCheck" label="Tâches" n={st.tasks} go="/taches?v=all" />
+        <Kpi c="#22C55E" icon="plane" label="Simulateur" n={st.simUpcoming} go="/simulateur" />
+        <Kpi c="#A970FF" icon="folder" label="Dossiers" n={st.cases} go="/dossiers" />
       </div>
 
       <div class="ck-row ck-r1">
@@ -88,7 +90,7 @@ function CockpitHome() {
         <section class="ck-card">
           <h3>Échéances <small>(30 jours)</small></h3>
           {st.deadlines.map((x, i) => (
-            <div class={`ck-bar ${i === 0 ? 'o' : ''}`}><Icon name={i === 0 ? 'plane' : i === 1 ? 'shield' : i === 2 ? 'layers' : 'cap'} /><span class="ellipsis">{i === 0 ? 'QT' : i === 3 ? 'Cours au sol' : x.label}</span>
+            <div class="ck-bar" style={{ '--k': DL_COLORS[i % 4] } as JSX.CSSProperties}><Icon name={i === 0 ? 'plane' : i === 1 ? 'shield' : i === 2 ? 'layers' : 'cap'} /><span class="ellipsis">{i === 0 ? 'QT' : i === 3 ? 'Cours au sol' : x.label}</span>
               <div class="tr"><div style={{ width: `${(x.value / maxDl) * 100}%` }} /></div><b>{x.value}</b></div>
           ))}
         </section>
@@ -158,8 +160,8 @@ function CockpitHome() {
 const ABBR = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const niceDay = (d: string) => { const p = parseDay(d)!; return `${p.d} ${ABBR[p.m - 1]}` }
 
-function Kpi({ icon, label, n, go, o }: { icon: string; label: string; n: number; go: string; o?: boolean }) {
-  return <button class={`ck-kpi ${o ? 'o' : 'b'}`} onClick={() => navigate(go)} aria-label={`${label} : ${n}`}><Icon name={icon} /><span><span class="l">{label}</span><span class="n">{n}</span></span></button>
+function Kpi({ icon, label, n, go, c }: { icon: string; label: string; n: number; go: string; c: string }) {
+  return <button class="ck-kpi" style={{ '--k': c } as JSX.CSSProperties} onClick={() => navigate(go)} aria-label={`${label} : ${n}`}><Icon name={icon} /><span><span class="l">{label}</span><span class="n">{n}</span></span></button>
 }
 
 function Donut({ parts, label }: { parts: { v: number; c: string }[]; label: string }) {
@@ -188,7 +190,7 @@ function Week({ data }: { data: { day: string; value: number }[] }) {
         <linearGradient id="wo" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF8A00" /><stop offset="1" stop-color="#FFC14D" /></linearGradient>
       </defs>
       {Array.from({ length: top / step + 1 }, (_, k) => { const y = 135 - (k * step / top) * 125; return <g><line x1="24" x2="356" y1={y} y2={y} stroke="rgba(120,150,190,.18)" /><text x="12" y={y + 4} font-size="10" fill="#C9D6EA" text-anchor="middle">{k * step}</text></g> })}
-      {data.map((d, i) => { const h = (d.value / top) * 125, x = 36 + i * 46; return <g><rect x={x} y={135 - h} width="26" height={Math.max(1, h)} fill={i % 2 ? 'url(#wo)' : 'url(#wb)'} style={{ filter: `drop-shadow(0 0 5px ${i % 2 ? '#FF9A1F' : '#2E9BFF'})` }} /><text x={x + 13} y="153" font-size="11" fill="#E1EAF8" text-anchor="middle">{names[new Date(d.day + 'T12:00').getDay()]}</text></g> })}
+      {data.map((d, i) => { const h = (d.value / top) * 125, x = 36 + i * 46; return <g><rect x={x} y={135 - h} width="26" height={Math.max(1, h)} fill={pal(i)} style={{ filter: `drop-shadow(0 0 5px ${pal(i)})` }} /><text x={x + 13} y="153" font-size="11" fill="#E1EAF8" text-anchor="middle">{names[new Date(d.day + 'T12:00').getDay()]}</text></g> })}
     </svg>
   )
 }
@@ -207,7 +209,7 @@ export function Hub({ kind }: { kind: 'formation' | 'planification' | 'suivi' })
     <div class="page">
       <h1 style={{ margin: '10px 4px 18px', fontSize: '1.8rem' }}>{title}</h1>
       <div class="ck-hub">
-        {items.map(([l, ic, r, sub], i) => <button class={`ck-kpi ${i % 2 ? 'b' : 'o'}`} style={{ height: '96px' }} onClick={() => navigate(r)}><Icon name={ic} /><span><span class="l">{l}</span>{sub && <span class="xs" style={{ color: '#C9D6EA' }}>{sub}</span>}</span></button>)}
+        {items.map(([l, ic, r, sub], i) => <button class="ck-kpi" style={{ height: '96px', '--k': pal(i) } as JSX.CSSProperties} onClick={() => navigate(r)}><Icon name={ic} /><span><span class="l">{l}</span>{sub && <span class="xs" style={{ color: '#C9D6EA' }}>{sub}</span>}</span></button>)}
       </div>
     </div>
   )

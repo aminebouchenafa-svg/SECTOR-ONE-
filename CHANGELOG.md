@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 1.7.0 — Lisibilité, code couleur, planning simulateur mensuel
+- Import PDF Line Checks : les noms des pilotes sont désormais lus (colonne « Nom et prénom » reconnue ; colonnes détectées même si les titres sont centrés ou sur deux lignes).
+- Police agrandie, pages intérieures plus claires et plus contrastées ; police système partout.
+- Code couleur : une couleur par élément du menu, par tuile, par onglet, par segment du graphique et par barre d'échéance.
+- Simulateur : affichage limité de 2 mois avant le mois courant à la fin du mois suivant ; import mensuel qui remplace les séances importées des jours concernés (séances manuelles, modifiées ou en permutation conservées) ; couleurs par équipage PEQ, vert pour le récurrent, colonnes S1–S5 teintées, légende.
+- Suivi QT : composition de chaque PEQ (noms des stagiaires), visible dans le suivi, le planning et la fiche du pilote.
+- Doublons supprimés à l'import de l'effectif et des Line Checks.
+- Noms de pilotes cliquables (Line Checks, PEQ, séances) vers la fiche de suivi ; création de la fiche sur confirmation si elle n'existe pas.
+
 ## [1.6.0] — 2026-12-13 — Effectif des pilotes et état de formation
 - Équipages : import de l'effectif (Numbers, Excel, CSV, PDF) — colonnes reconnues par leur titre (Nom ou « Nom et prénom », Prénom, Matricule, Fonction CDB/OPL/TRI…, Base) ; mise à jour par matricule ou nom + prénom exacts, sans autre fusion automatique.
 - Fiche pilote = état de formation : Line Check (statut, dernier, programmé, fin de validité si la règle est validée), simulateur (prochaine et dernière séance, permutations), suivis d'instruction/évaluation, échéances, dossiers, tâches, relances, notes et mémos.

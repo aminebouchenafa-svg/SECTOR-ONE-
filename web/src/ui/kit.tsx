@@ -1,3 +1,4 @@
+import { pal } from './colors'
 import type { ComponentChildren, JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from './icons'
@@ -94,7 +95,7 @@ export function Notice({ tone = 'blue', icon = 'info', children }: { tone?: Tone
 export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label?: string }) {
   return (
     <div class="seg" role="radiogroup" aria-label={label}>
-      {options.map(([v, l]) => <button role="radio" aria-checked={v === value} class={v === value ? 'on' : ''} onClick={() => onChange(v)}>{l}</button>)}
+      {options.map(([v, l], i) => <button role="radio" aria-checked={v === value} class={v === value ? 'on' : ''} style={{ '--c': pal(i) } as JSX.CSSProperties} onClick={() => onChange(v)}>{l}</button>)}
     </div>
   )
 }

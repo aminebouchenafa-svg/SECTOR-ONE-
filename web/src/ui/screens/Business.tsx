@@ -5,14 +5,15 @@ import { Icon } from '../icons'
 import { navigate, type Route } from '../router'
 import { byId, create, getData, list, mutate, remove, update, useStore } from '../../store/store'
 import { addDays, frShort, daysBetween, type ISODay } from '../../core/dates'
-import { parseRosterRows, type RosterRow, DEFAULT_SLOTS, LINE_CHECK_STATUS, QT_SOURCE, QT_STEPS, SIM_KIND_LABEL, lcExpiry, parseLineCheckRows, parseSimCode, parseSimPlanningRows, qtProgress, similarPeople, type LineCheckImportRow, type LineCheckStatus, type SimImportEntry } from '../../core/rules'
+import { dedupeLineChecks, dedupeRoster, planSimImport, simWindow, isImportedSession, splitFullName, parseRosterRows, type RosterRow, DEFAULT_SLOTS, LINE_CHECK_STATUS, QT_SOURCE, QT_STEPS, SIM_KIND_LABEL, lcExpiry, parseLineCheckRows, parseSimCode, parseSimPlanningRows, qtProgress, similarPeople, type LineCheckImportRow, type LineCheckStatus, type SimImportEntry } from '../../core/rules'
 import { PRIORITY, type Priority } from '../../core/model'
 import { downloadBlob } from '../../store/backup'
 import { openSheet } from '../sheets'
 import { uid, fold } from '../../core/text'
 import cockpitImg from '../../assets/ck/cockpit.jpg'
 import { readTableFile, type Sheet as TableSheet } from '../../core/xlsx'
-import type { Person, CourseStatus, GroundCourse, LineCheck, Project, ProjectStatus, SimSession, SimStatus, SimSwap, Track, TrackType } from '../../store/types'
+import { pal, peqColor, RECURRENT_COLOR, sessionColor, slotColor } from '../colors'
+import type { Peq, Person, CourseStatus, GroundCourse, LineCheck, Project, ProjectStatus, SimSession, SimStatus, SimSwap, Track, TrackType } from '../../store/types'
 
 const SIM_STATUS: Record<SimStatus, { label: string; tone: 'blue' | 'yellow' | 'green' | 'grey' | 'orange' | 'red'; icon: string }> = {
   SCHEDULED: { label: 'Programmé', tone: 'blue', icon: '◷' }, SWAP_REQUESTED: { label: 'Permutation demandée', tone: 'yellow', icon: '⇄' },
@@ -43,13 +44,16 @@ export function Simulator({ route }: { route: Route }) {
   const [edit, setEdit] = useState<SimSession | 'new' | null>(null)
   const [swap, setSwap] = useState<SimSwap | 'new' | null>(null)
   const [imp, setImp] = useState<SimImportEntry[] | null>(null)
-  const sessions = list('simSessions')
+  const win = simWindow(today())
+  // Affichage limité : du 1er jour de (mois courant − 2) à la fin du mois suivant.
+  const sessions = list('simSessions').filter((s) => s.date >= win.from && s.date <= win.to)
+  const clampFrom = (d: ISODay) => (d < addDays(win.from, -6) ? addDays(win.from, -((new Date(win.from + 'T12:00').getDay() + 6) % 7)) : d > win.to ? addDays(win.to, -6) : d)
   return (
     <div class="page">
       {phone && <div class="ph-hero-img" style={{ backgroundImage: `url(${cockpitImg})` }} aria-hidden="true" />}
       {phone && (
         <>
-          <div class="row between" style={{ margin: '-8px 0 12px', position: 'relative' }}><h1>Simulateur</h1><button class="btn ghost icon" aria-label="Nouvelle séance" onClick={() => setEdit('new')}><Icon name="plus" /></button></div>
+          <div class="row between" style={{ margin: '-8px 0 12px', position: 'relative' }}><h1>Simulateur</h1><span class="row" style={{ gap: '4px' }}><button class="btn ghost icon" aria-label="Importer le planning" onClick={() => pickTable((sh) => setImp(sh.flatMap((x) => parseSimPlanningRows(x.rows, today()))))}><Icon name="upload" /></button><button class="btn ghost icon" aria-label="Nouvelle séance" onClick={() => setEdit('new')}><Icon name="plus" /></button></span></div>
           <div class="seg" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', marginBottom: '14px' }}>
             {([['cards', 'Séances'], ['swaps', 'Permutations'], ['qt', 'Suivi']] as const).map(([k, l]) => <button class={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>)}
           </div>
@@ -64,7 +68,9 @@ export function Simulator({ route }: { route: Route }) {
         </div>
       </div>
       {view === 'cards' && <SimCards sessions={sessions} onEdit={setEdit} onSwap={setSwap} />}
-      {view === 'planning' && <SimPlanning from={from} setFrom={setFrom} sessions={sessions} onEdit={setEdit} />}
+      {!phone && <p class="small muted" style={{ margin: '-4px 0 10px' }}>Période affichée : du {frShort(win.from)} au {frShort(win.to)} (2 mois avant le mois en cours → mois suivant). Importez chaque mois le planning à jour : il remplace les séances importées des jours concernés.</p>}
+      {(view === 'planning' || view === 'table') && <SimLegend sessions={sessions} />}
+      {view === 'planning' && <SimPlanning from={clampFrom(from)} setFrom={(d) => setFrom(clampFrom(d))} win={win} sessions={sessions} onEdit={setEdit} />}
       {view === 'table' && <SimTable sessions={sessions} onEdit={setEdit} />}
       {view === 'swaps' && <Swaps onEdit={setSwap} />}
       {view === 'qt' && <QTView sessions={sessions} />}
@@ -91,8 +97,8 @@ function SimCards({ sessions, onEdit, onSwap }: { sessions: SimSession[]; onEdit
         </button>
       ))}
       {up.map((x) => { const [l, c] = pill(x.status); return (
-        <button class="ph-sim" style={{ '--c': c } as JSX.CSSProperties} onClick={() => onEdit(x)}>
-          <span class="bar" /><span style={{ minWidth: 0 }}><b class="ellipsis" style={{ display: 'block' }}>Séance – {x.participants.join(' / ') || x.code}</b><span class="xs" style={{ color: '#94A3B8' }}>{shortD(x.date)}{x.start ? ` – ${x.start}` : ''} · {x.code}</span></span>
+        <button class="ph-sim" style={{ '--c': sessionColor(x) } as JSX.CSSProperties} onClick={() => onEdit(x)}>
+          <span class="bar" /><span style={{ minWidth: 0 }}><b class="ellipsis" style={{ display: 'block' }}>{x.crewNumber !== null ? `PEQ ${x.crewNumber}` : x.kind === 'RECURRENT' ? 'Récurrent' : 'Séance'} – {crewLabel(x) || x.code}</b><span class="xs" style={{ color: '#94A3B8' }}>{shortD(x.date)}{x.start ? ` – ${x.start}` : ''} · {x.code}</span></span>
           <span class="ph-pill" style={{ background: c }}>{l}</span>
         </button>
       ) })}
@@ -102,37 +108,61 @@ function SimCards({ sessions, onEdit, onSwap }: { sessions: SimSession[]; onEdit
 
 const shortD = (d: string) => { const m = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']; return `${+d.slice(8)} ${m[+d.slice(5, 7) - 1]}` }
 
-function SimPlanning({ from, setFrom, sessions, onEdit }: { from: ISODay; setFrom: (d: ISODay) => void; sessions: SimSession[]; onEdit: (s: SimSession) => void }) {
+/** Noms de l'équipage : participants de la séance, sinon composition du PEQ saisie par l'utilisateur. */
+function crewLabel(x: SimSession) {
+  if (x.participants.length) return x.participants.join(' / ')
+  const peq = x.crewNumber !== null ? list('peqs').find((p) => p.crew === x.crewNumber) : null
+  return peq?.members.join(' / ') ?? ''
+}
+
+function SimLegend({ sessions }: { sessions: SimSession[] }) {
+  const crews = [...new Set(sessions.map((s) => s.crewNumber).filter((x): x is number => x !== null))].sort((a, b) => a - b)
+  const others = [...new Set(sessions.filter((s) => s.crewNumber === null && s.kind !== 'RECURRENT').map((s) => s.kind))]
+  return (
+    <div class="sim-legend" aria-label="Légende des couleurs">
+      <span style={{ '--k': RECURRENT_COLOR } as JSX.CSSProperties}><i />Récurrent</span>
+      {crews.map((c) => <span style={{ '--k': peqColor(c) } as JSX.CSSProperties}><i />PEQ {c}</span>)}
+      {others.map((k) => <span style={{ '--k': sessionColor({ kind: k, crewNumber: null }) } as JSX.CSSProperties}><i />{SIM_KIND_LABEL[k]}</span>)}
+    </div>
+  )
+}
+
+function SimChip({ s, onEdit }: { s: SimSession; onEdit: (s: SimSession) => void }) {
+  const names = crewLabel(s)
+  return (
+    <button class={`sim-chip ${s.status === 'CANCELLED' ? 'x' : ''}`} style={{ '--k': sessionColor(s) } as JSX.CSSProperties} onClick={() => onEdit(s)}>
+      <b>{s.code}</b>
+      {names && <span class="m">{names}</span>}
+      <span class="m">{s.instructor || '—'} <DemoBadge on={s.isDemo} /></span>
+      {s.status !== 'SCHEDULED' && <Badge tone={SIM_STATUS[s.status].tone} icon={SIM_STATUS[s.status].icon}>{SIM_STATUS[s.status].label}</Badge>}
+    </button>
+  )
+}
+
+function SimPlanning({ from, setFrom, win, sessions, onEdit }: { from: ISODay; setFrom: (d: ISODay) => void; win: { from: ISODay; to: ISODay }; sessions: SimSession[]; onEdit: (s: SimSession) => void }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(from, i))
   const t = today()
   return (
     <>
       <div class="row between" style={{ marginBottom: '10px' }}>
-        <Btn icon="back" kind="ghost" title="Semaine précédente" onClick={() => setFrom(addDays(from, -7))} />
+        <Btn icon="back" kind="ghost" title="Semaine précédente" disabled={from <= win.from} onClick={() => setFrom(addDays(from, -7))} />
         <strong>Semaine du {frShort(from)}</strong>
-        <Btn icon="chevron" kind="ghost" title="Semaine suivante" onClick={() => setFrom(addDays(from, 7))} />
+        <Btn icon="chevron" kind="ghost" title="Semaine suivante" disabled={addDays(from, 6) >= win.to} onClick={() => setFrom(addDays(from, 7))} />
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>Jour</th>{DEFAULT_SLOTS.map((s) => <th>S{s.id}<br /><span class="xs">{s.start}–{s.end}</span></th>)}</tr></thead>
+          <thead><tr><th>Jour</th>{DEFAULT_SLOTS.map((sl) => <th class="sim-slot-h" style={{ '--c': slotColor(sl.id) } as JSX.CSSProperties}>S{sl.id}<br /><span class="xs">{sl.start}–{sl.end}</span></th>)}</tr></thead>
           <tbody>{days.map((d) => (
             <tr style={d === t ? { outline: '2px solid var(--accent)' } : undefined}>
               <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{fmtDayNice(d)}<br /><span class="xs muted">{frShort(d)}</span></td>
-              {DEFAULT_SLOTS.map((sl) => {
-                const here = sessions.filter((s) => s.date === d && s.slot === sl.id)
-                return <td style={{ minWidth: '130px' }}>{here.map((s) => (
-                  <button class="card flat clickable" style={{ padding: '6px 8px', width: '100%', textAlign: 'left', marginBottom: '4px', borderLeft: `3px solid var(--${SIM_STATUS[s.status].tone === 'yellow' ? 'yellow' : SIM_STATUS[s.status].tone})` }} onClick={() => onEdit(s)}>
-                    <div class="small" style={{ fontWeight: 600, textDecoration: s.status === 'CANCELLED' ? 'line-through' : undefined }}>{s.code}</div>
-                    <div class="xs muted">{s.instructor || '—'} <DemoBadge on={s.isDemo} /></div>
-                    {s.status !== 'SCHEDULED' && <Badge tone={SIM_STATUS[s.status].tone} icon={SIM_STATUS[s.status].icon}>{SIM_STATUS[s.status].label}</Badge>}
-                  </button>
-                ))}</td>
-              })}
+              {DEFAULT_SLOTS.map((sl) => <td class="sim-slot-c" style={{ minWidth: '140px', '--c': slotColor(sl.id) } as JSX.CSSProperties}>
+                {sessions.filter((s) => s.date === d && s.slot === sl.id).map((s) => <SimChip s={s} onEdit={onEdit} />)}
+              </td>)}
             </tr>
           ))}</tbody>
         </table>
       </div>
-      <p class="xs muted" style={{ marginTop: '8px' }}>Créneaux S1–S5 issus de votre planning. Ce planning personnel ne remplace pas la programmation officielle.</p>
+      <p class="xs muted" style={{ marginTop: '8px' }}>Créneaux S1–S5 issus de votre planning. Couleurs : vert = récurrent, une couleur par équipage QT (PEQ). Ce planning personnel ne remplace pas la programmation officielle.</p>
     </>
   )
 }
@@ -143,14 +173,16 @@ function SimTable({ sessions, onEdit }: { sessions: SimSession[]; onEdit: (s: Si
   const rows = sessions.filter((s) => f === 'all' || s.date >= t).sort((a, b) => a.date.localeCompare(b.date) || (a.slot ?? 0) - (b.slot ?? 0))
   return (
     <>
-      <div style={{ marginBottom: '10px' }}><Seg value={f} options={[['future', 'À venir'], ['all', 'Toutes']]} onChange={setF} /></div>
+      <div style={{ marginBottom: '10px' }}><Seg value={f} options={[['future', 'À venir'], ['all', 'Toute la période']]} onChange={setF} /></div>
       {rows.length ? <div class="table-wrap"><table class="table">
-        <thead><tr><th>Date</th><th>Créneau</th><th>Séance</th><th>Type</th><th>Pilotes / équipage</th><th>Instructeur</th><th>Statut</th><th>Motif</th></tr></thead>
-        <tbody>{rows.map((s) => <tr class="clickable" onClick={() => onEdit(s)}>
-          <td>{frShort(s.date)}</td><td>{s.slot ? `S${s.slot}` : ''} {s.start ?? ''}</td><td><strong>{s.code}</strong> <DemoBadge on={s.isDemo} /></td><td>{SIM_KIND_LABEL[s.kind]}{s.crewNumber ? ` · PEQ ${s.crewNumber}` : ''}</td>
-          <td>{s.participants.join(', ')}</td><td>{s.instructor}</td><td><Badge tone={SIM_STATUS[s.status].tone} icon={SIM_STATUS[s.status].icon}>{SIM_STATUS[s.status].label}</Badge></td><td class="small">{s.reason}</td>
+        <thead><tr><th>Date</th><th>Créneau</th><th>Séance</th><th>Type</th><th>Équipage</th><th>Instructeur</th><th>Statut</th></tr></thead>
+        <tbody>{rows.map((s) => <tr class="clickable colored" style={{ '--k': sessionColor(s) } as JSX.CSSProperties} onClick={() => onEdit(s)}>
+          <td style={{ whiteSpace: 'nowrap' }}>{shortD(s.date)}</td><td style={{ whiteSpace: 'nowrap' }}>{s.slot ? <span class="slot-pill" style={{ '--c': slotColor(s.slot) } as JSX.CSSProperties}>S{s.slot}</span> : ''} <span class="xs muted">{s.start ?? ''}</span></td>
+          <td><strong>{s.code}</strong> <DemoBadge on={s.isDemo} /></td>
+          <td><span class="chip on" style={{ '--c': sessionColor(s) } as JSX.CSSProperties}>{s.crewNumber !== null ? `PEQ ${s.crewNumber}` : SIM_KIND_LABEL[s.kind]}</span></td>
+          <td>{crewLabel(s)}</td><td>{s.instructor}</td><td><Badge tone={SIM_STATUS[s.status].tone} icon={SIM_STATUS[s.status].icon}>{SIM_STATUS[s.status].label}</Badge>{s.reason && <div class="xs muted">{s.reason}</div>}</td>
         </tr>)}</tbody>
-      </table></div> : <Card><Empty icon="gauge" title="Aucune séance" /></Card>}
+      </table></div> : <Card><Empty icon="gauge" title="Aucune séance sur la période" /></Card>}
     </>
   )
 }
@@ -175,6 +207,11 @@ function SimSessionSheet({ s, onClose, onSwap }: { s: SimSession | null; onClose
   }
   return (
     <Sheet title={s ? 'Séance simulateur' : 'Nouvelle séance'} onClose={onClose}>
+      {s && (() => { const find = personFinder(); const names = s.participants.length ? s.participants : list('peqs').find((p) => p.crew === s.crewNumber)?.members ?? []; return names.length ? (
+        <div style={{ marginBottom: '12px', padding: '10px 12px', borderRadius: '12px', borderLeft: `5px solid ${sessionColor(s)}`, background: 'var(--bg2)' }}>
+          <div class="xs muted" style={{ marginBottom: '4px' }}>{s.crewNumber !== null ? `Équipage PEQ ${s.crewNumber}` : 'Équipage'} — touchez un nom pour ouvrir sa fiche</div>
+          <div class="peq-members" style={{ margin: 0 }}>{names.map((n) => <PersonLink name={n} find={find} />)}</div>
+        </div>) : null })()}
       <div class="form">
         <Field label="Code de la séance" full><TextInput value={x.code} onInput={(v) => set({ code: v })} placeholder="Ex. PEQ 35 FBS 2, CDB:NOM+FO:NOM, SKT, ZFTT" autoFocus /></Field>
         <Field label="Date"><TextInput type="date" value={x.date} onInput={(v) => set({ date: v || today() })} /></Field>
@@ -278,45 +315,106 @@ function SwapSheet({ s, onClose }: { s: SimSwap | null; onClose: () => void }) {
 }
 
 function QTView({ sessions }: { sessions: SimSession[] }) {
+  useStore()
   const t = today()
-  const crews = [...new Set(sessions.map((s) => s.crewNumber).filter((x): x is number => x !== null))].sort((a, b) => a - b)
+  const [edit, setEdit] = useState<number | null>(null)
+  const peqs = list('peqs')
+  const find = personFinder()
+  const crews = [...new Set([...sessions.map((s) => s.crewNumber).filter((x): x is number => x !== null), ...peqs.map((p) => p.crew)])].sort((a, b) => a - b)
   const data = sessions.map((s) => ({ day: s.date, code: parseSimCode(s.code) })).filter((x): x is { day: string; code: NonNullable<ReturnType<typeof parseSimCode>> } => !!x.code)
   return (
     <>
       <Notice icon="doc">Étapes issues de : {QT_SOURCE}. Une étape est comptée « passée » lorsque sa séance programmée est antérieure à aujourd'hui : c'est un suivi du planning, <strong>pas une validation</strong> de la qualification.</Notice>
-      {crews.length ? <div class="col gap3" style={{ marginTop: '12px' }}>{crews.map((c) => {
+      {crews.length ? <div class="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', marginTop: '12px' }}>{crews.map((c) => {
         const p = qtProgress(data, c, t)
+        const peq = peqs.find((x) => x.crew === c)
+        const col = peqColor(c)
         return (
-          <Card title={`Équipage PEQ ${c}`} icon="people">
+          <section class="card" style={{ borderTop: `5px solid ${col}`, padding: '14px 16px' }}>
+            <div class="row between"><h3 style={{ color: col, fontSize: '1.2rem' }}>Équipage PEQ {c}</h3><Btn kind="ghost" icon="edit" onClick={() => setEdit(c)}>Composition</Btn></div>
+            {peq?.members.length ? <div class="peq-members">{peq.members.map((m) => <PersonLink name={m} find={find} />)}</div>
+              : <p class="small muted" style={{ margin: '6px 0' }}>Stagiaires non renseignés — touchez « Composition ».</p>}
+            {peq?.notes && <p class="xs muted">{peq.notes}</p>}
             <Progress value={p.completedCount} total={QT_STEPS.length} label="Séances passées au planning" />
-            <div class="row wrap" style={{ marginTop: '10px', gap: '4px' }}>{QT_STEPS.map((s) => <Badge tone={p.planned[s.id] ? (p.planned[s.id] < t ? 'green' : 'blue') : 'grey'} icon={p.planned[s.id] ? (p.planned[s.id] < t ? '✓' : '◷') : '○'}>{s.title}{p.planned[s.id] ? ` · ${frShort(p.planned[s.id])}` : ''}</Badge>)}</div>
+            <div class="row wrap" style={{ marginTop: '10px', gap: '4px' }}>{QT_STEPS.map((st) => <Badge tone={p.planned[st.id] ? (p.planned[st.id] < t ? 'green' : 'blue') : 'grey'} icon={p.planned[st.id] ? (p.planned[st.id] < t ? '✓' : '◷') : '○'}>{st.title}{p.planned[st.id] ? ` · ${frShort(p.planned[st.id])}` : ''}</Badge>)}</div>
             {p.next && <div class="small" style={{ marginTop: '8px' }}>Prochaine étape : <strong>{p.next.title}</strong>{p.planned[p.next.id] ? ` le ${frShort(p.planned[p.next.id])}` : ' (non programmée)'}</div>}
-          </Card>
+          </section>
         )
       })}</div> : <Card><Empty icon="gauge" title="Aucun équipage PEQ au planning">Saisissez des séances au format « PEQ 35 FBS 2 ».</Empty></Card>}
+      {edit !== null && <PeqSheet crew={edit} onClose={() => setEdit(null)} />}
     </>
   )
 }
 
+/** Composition d'un équipage QT : saisie libre des stagiaires (un par ligne). */
+function PeqSheet({ crew, onClose }: { crew: number; onClose: () => void }) {
+  const ex = list('peqs').find((p) => p.crew === crew)
+  const [members, setMembers] = useState((ex?.members ?? []).join('\n'))
+  const [notes, setNotes] = useState(ex?.notes ?? '')
+  const save = () => {
+    const m = [...new Set(members.split(/\n|;/).map((x) => x.trim()).filter(Boolean))]
+    if (ex) update('peqs', ex.id, { members: m, notes }, `PEQ ${crew} : composition modifiée`)
+    else create('peqs', { crew, members: m, notes } as Omit<Peq, 'id' | 'createdAt' | 'updatedAt'>)
+    onClose()
+  }
+  return (
+    <Sheet title={`Composition – PEQ ${crew}`} onClose={onClose}>
+      <div class="form">
+        <Field label="Stagiaires (un par ligne, ex. « CDB NOM Prénom »)" full><TextArea value={members} onInput={setMembers} rows={5} /></Field>
+        <Field label="Remarques" full><TextArea value={notes} onInput={setNotes} rows={2} /></Field>
+      </div>
+      <p class="xs muted" style={{ marginTop: '8px' }}>Les noms sont rapprochés des fiches Équipages pour ouvrir la fiche de suivi d'un stagiaire.</p>
+      <div class="row" style={{ justifyContent: 'flex-end', marginTop: '14px' }}><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" onClick={save}>Enregistrer</Btn></div>
+    </Sheet>
+  )
+}
+
+/** Index des fiches pilotes, calculé une fois par affichage. */
+export function personFinder() {
+  const ms = list('people').map((p) => [p, personMatcher(p)] as const)
+  return (s: string, emp?: string | null) => (emp ? ms.find(([p]) => p.employeeNumber && p.employeeNumber === emp)?.[0] : undefined) ?? ms.find(([, m]) => m(s))?.[0] ?? null
+}
+
+/** Nom de pilote cliquable : ouvre sa fiche de suivi ; s'il n'en a pas, propose de la créer. */
+export function PersonLink({ name, emp, find }: { name: string; emp?: string | null; find: ReturnType<typeof personFinder> }) {
+  const p = find(name, emp)
+  const open = (e: Event) => {
+    e.stopPropagation()
+    if (p) return navigate(`/personnel/${p.id}`)
+    const clean = name.replace(/^(cdb|opl|fo|cdt|commandant|tri|tre)\s*[:.]?\s*/i, '').trim()
+    if (!clean || !confirmAction(`Aucune fiche pour « ${clean} ». Créer sa fiche de suivi ?`)) return
+    const { lastName, firstName } = splitFullName(clean)
+    const created = create('people', { lastName: lastName || clean, firstName, employeeNumber: emp ?? '', rank: /^(opl|fo)\b/i.test(name) ? 'OPL' : /^(cdb|cdt)/i.test(name) ? 'CDB' : '', role: 'Pilote', aircraftType: '', contact: '', notes: '', tags: [] } as Omit<Person, 'id' | 'createdAt' | 'updatedAt'>)
+    navigate(`/personnel/${created.id}`)
+  }
+  return <button class="name-link" onClick={open} title={p ? 'Ouvrir la fiche de suivi' : 'Créer la fiche de suivi'}>{name}{!p && <span class="xs" style={{ marginLeft: '4px', opacity: .7 }}>＋</span>}</button>
+}
+
 function SimImportSheet({ entries, onClose }: { entries: SimImportEntry[]; onClose: () => void }) {
+  const t = today()
+  const locked = new Set(list('simSwaps').filter((x) => ['REQUESTED', 'PENDING', 'CONFIRMED'].includes(x.status)).flatMap((x) => [x.sessionAId, x.sessionBId]).filter((x): x is string => !!x))
+  const plan = planSimImport(list('simSessions'), entries, t, locked)
   const go = () => {
     mutate((d) => {
       const now = new Date().toISOString()
-      for (const e of entries) {
-        if (d.simSessions.some((s) => !s.deleted && s.date === e.day && s.slot === e.slot && s.code === e.code.raw)) continue
+      for (const s of d.simSessions) if (plan.remove.includes(s.id)) { s.deleted = true; s.updatedAt = now }
+      for (const e of plan.add) {
         const sl = DEFAULT_SLOTS.find((x) => x.id === e.slot)
         d.simSessions.push({ id: uid(), createdAt: now, updatedAt: now, date: e.day, slot: e.slot, start: sl?.start ?? null, end: sl?.end ?? null, instructor: e.instructor ?? '', code: e.code.raw, kind: e.code.kind,
-          crewNumber: e.code.crewNumber, lesson: e.code.lesson, participants: e.code.participants, simulator: '', site: '', status: 'SCHEDULED', reason: '', history: [{ at: now, text: 'Importée depuis un planning CSV' }] })
+          crewNumber: e.code.crewNumber, lesson: e.code.lesson, participants: e.code.participants, simulator: '', site: '', status: 'SCHEDULED', reason: '', source: 'import', history: [{ at: now, text: 'Importée depuis le planning' }] })
       }
-    }, { entityType: 'simSessions', action: 'Import', detail: `${entries.length} séance(s) importée(s)` })
-    onClose(); toast(`${entries.length} séance(s) importée(s)`)
+    }, { entityType: 'simSessions', action: 'Import', detail: `Planning : ${plan.add.length} ajoutée(s), ${plan.remove.length} remplacée(s)` })
+    onClose(); toast(`${plan.add.length} séance(s) ajoutée(s), ${plan.remove.length} remplacée(s)`)
   }
+  const shown = entries.filter((e) => plan.add.includes(e))
   return (
     <Sheet title="Import du planning simulateur" onClose={onClose} wide>
-      <p class="small muted" style={{ marginBottom: '10px' }}>Fichier Numbers, Excel ou CSV. Format : une ligne par jour (date, puis instructeurs S1, S2…) suivie d'une ligne avec les séances. Vérifiez avant d'importer — les doublons exacts sont ignorés.</p>
-      {entries.length ? <div class="table-wrap" style={{ maxHeight: '50dvh' }}><table class="table"><thead><tr><th>Date</th><th>Créneau</th><th>Séance</th><th>Type</th><th>Instructeur</th></tr></thead>
-        <tbody>{entries.map((e) => <tr><td>{frShort(e.day)}</td><td>S{e.slot}</td><td>{e.code.raw}</td><td>{SIM_KIND_LABEL[e.code.kind]}</td><td>{e.instructor}</td></tr>)}</tbody></table></div> : <Empty icon="upload" title="Aucune séance reconnue dans ce fichier" />}
-      <div class="row" style={{ justifyContent: 'flex-end', marginTop: '14px' }}><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" disabled={!entries.length} onClick={go}>Importer {entries.length} séance(s)</Btn></div>
+      <p class="small muted" style={{ marginBottom: '10px' }}>Fichier Numbers, Excel, CSV ou PDF. Pour chaque jour du fichier ({plan.days} jour(s)), les séances <strong>importées précédemment</strong> sont remplacées par celles du nouveau fichier. Les séances saisies à la main, modifiées ou liées à une permutation en cours sont conservées.{plan.skippedOld > 0 && ` ${plan.skippedOld} séance(s) antérieure(s) à la période affichée sont ignorées.`}</p>
+      <div class="row wrap" style={{ marginBottom: '10px' }}><Badge tone="green" icon="＋">{plan.add.length} à ajouter</Badge><Badge tone="orange" icon="↻">{plan.remove.length} à remplacer</Badge></div>
+      {shown.length ? <div class="table-wrap" style={{ maxHeight: '50dvh' }}><table class="table"><thead><tr><th>Date</th><th>Créneau</th><th>Séance</th><th>Type</th><th>Instructeur</th></tr></thead>
+        <tbody>{shown.map((e) => <tr class="colored" style={{ '--k': sessionColor({ kind: e.code.kind, crewNumber: e.code.crewNumber }) } as JSX.CSSProperties}><td>{shortD(e.day)}</td><td><span class="slot-pill" style={{ '--c': slotColor(e.slot) } as JSX.CSSProperties}>S{e.slot}</span></td><td>{e.code.raw}</td><td>{e.code.crewNumber !== null ? `PEQ ${e.code.crewNumber}` : SIM_KIND_LABEL[e.code.kind]}</td><td>{e.instructor}</td></tr>)}</tbody></table></div>
+        : <Empty icon="upload" title={entries.length ? 'Rien de nouveau : le planning est déjà à jour' : 'Aucune séance reconnue dans ce fichier'} />}
+      <div class="row" style={{ justifyContent: 'flex-end', marginTop: '14px' }}><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" disabled={!plan.add.length && !plan.remove.length} onClick={go}>Mettre à jour le planning</Btn></div>
     </Sheet>
   )
 }
@@ -338,6 +436,7 @@ export function LineChecks({ route }: { route: Route }) {
   const filters: [string, string, (l: LineCheck) => boolean][] = [['all', 'Tous', () => true], ['A_PROG', 'À programmer', (l) => l.status === 'A_PROG'], ['PROG', 'Programmés', (l) => l.status === 'PROG'],
     ['OK', 'Effectués', (l) => l.status === 'OK'], ['PP', 'À reprogrammer', (l) => l.status === 'PP'], ['LC_PAS', 'Documents non reçus', (l) => l.status === 'LC_PAS'], ['VERIF', 'À vérifier', (l) => l.status === 'VERIF'], ['soon', 'Échéances proches', soon]]
   const fn = filters.find((x) => x[0] === f)?.[2] ?? (() => true)
+  const find = personFinder()
   const shown = rows.filter((l) => fn(l) && (!q || fold(l.name + ' ' + l.employeeNumber).includes(fold(q)))).sort((a, b) => a.name.localeCompare(b.name))
   const exportCSV = () => {
     const head = 'Nom;Matricule;Base;Population;Dernier LC;Date prévue;Statut;Observation;Échéance calculée'
@@ -365,7 +464,7 @@ export function LineChecks({ route }: { route: Route }) {
         <thead><tr><th>Pilote</th><th>Pop.</th><th>Dernier contrôle</th><th>Prochain (calculé)</th><th>Date programmée</th><th>Contrôleur</th><th>Document</th><th>Statut</th><th>Commentaires</th></tr></thead>
         <tbody>{shown.map((l) => { const e = expiry(l); return (
           <tr class="clickable" onClick={() => setEdit(l)}>
-            <td><strong>{l.name}</strong> <DemoBadge on={l.isDemo} />{l.employeeNumber && <div class="xs muted">{l.employeeNumber}</div>}</td><td>{l.population}</td>
+            <td><PersonLink name={l.name} emp={l.employeeNumber} find={find} /> <DemoBadge on={l.isDemo} />{l.employeeNumber && <div class="xs muted">{l.employeeNumber}</div>}</td><td>{l.population}</td>
             <td>{l.lastCheck ? frShort(l.lastCheck) : '—'}</td>
             <td>{e ? <span style={{ color: daysBetween(t, e) < 0 ? 'var(--red)' : daysBetween(t, e) <= 60 ? 'var(--orange)' : undefined }}>{frShort(e)}{daysBetween(t, e) < 0 ? ' ⚠ dépassée' : daysBetween(t, e) <= 60 ? ' ⏳' : ''}</span> : <span class="muted">—</span>}</td>
             <td>{l.plannedDate ? frShort(l.plannedDate) : '—'}</td><td>{l.checker}</td><td>{l.documentReceived ? '✓ reçu' : '—'}</td>
@@ -413,14 +512,15 @@ function LineCheckSheet({ l, onClose }: { l: LineCheck | null; onClose: () => vo
   )
 }
 
-function LineCheckImport({ rows, onClose }: { rows: LineCheckImportRow[]; onClose: () => void }) {
+function LineCheckImport({ rows: raw, onClose }: { rows: LineCheckImportRow[]; onClose: () => void }) {
   const [mode, setMode] = useState<'merge' | 'add'>('merge')
+  const { rows, removed } = dedupeLineChecks(raw)
   const go = () => {
     let added = 0, updated = 0
     mutate((d) => {
       const now = new Date().toISOString()
       for (const r of rows) {
-        const ex = mode === 'merge' ? d.lineChecks.find((l) => !l.deleted && fold(l.name) === fold(r.name) && l.population === r.population) : undefined
+        const ex = mode === 'merge' ? d.lineChecks.find((l) => !l.deleted && ((r.employeeNumber && l.employeeNumber === r.employeeNumber) || (fold(l.name) === fold(r.name) && l.population === r.population))) : undefined
         const fields = { name: r.name, employeeNumber: r.employeeNumber ?? '', base: r.base ?? '', population: r.population, lastCheck: r.lastCheck, plannedDate: r.plannedDate, status: r.status, observation: [r.observation, ...r.warnings].filter(Boolean).join(' · ') }
         if (ex) { Object.assign(ex, fields, { updatedAt: now, history: [...ex.history, { at: now, text: 'Mis à jour par import CSV' }] }); updated++ }
         else { d.lineChecks.push({ id: uid(), createdAt: now, updatedAt: now, ...fields, checker: '', documentReceived: r.status === 'OK', history: [{ at: now, text: 'Importé depuis CSV' }] }); added++ }
@@ -430,6 +530,7 @@ function LineCheckImport({ rows, onClose }: { rows: LineCheckImportRow[]; onClos
   }
   return (
     <Sheet title="Import du tableau Line Checks" onClose={onClose} wide>
+      {removed > 0 && <Notice tone="orange" icon="people">{removed} doublon(s) supprimé(s) dans le fichier (même pilote présent plusieurs fois : la dernière ligne est gardée).</Notice>}
       <p class="small muted">Fichier Numbers, Excel, CSV ou PDF (tableau). Les colonnes sont reconnues par leur titre (Nom, Matricule, Base, Dernier LC, Date prévue, Statut, Observation…). Une feuille nommée « FO » est importée comme copilotes. Le fichier est lu <strong>sur cet appareil</strong> uniquement.</p>
       <div class="row" style={{ margin: '10px 0' }}><Seg value={mode} options={[['merge', 'Mettre à jour les pilotes existants'], ['add', 'Tout ajouter']]} onChange={setMode} /></div>
       {rows.length ? <div class="table-wrap" style={{ maxHeight: '50dvh' }}><table class="table"><thead><tr><th>Nom</th><th>Pop.</th><th>Dernier LC</th><th>Prévu</th><th>Statut</th><th>Remarques</th></tr></thead>
@@ -648,7 +749,8 @@ export function People() {
   )
 }
 
-function RosterImport({ rows, onClose }: { rows: RosterRow[]; onClose: () => void }) {
+function RosterImport({ rows: raw, onClose }: { rows: RosterRow[]; onClose: () => void }) {
+  const { rows, removed } = dedupeRoster(raw)
   const existing = list('people')
   const match = (r: RosterRow) => existing.find((p) => (r.employeeNumber && p.employeeNumber === r.employeeNumber) || (fold(p.lastName) === fold(r.lastName) && fold(p.firstName) === fold(r.firstName) && !!r.firstName))
   const go = () => {
@@ -666,6 +768,7 @@ function RosterImport({ rows, onClose }: { rows: RosterRow[]; onClose: () => voi
   }
   return (
     <Sheet title="Import de l'effectif" onClose={onClose} wide>
+      {removed > 0 && <Notice tone="orange" icon="people">{removed} doublon(s) supprimé(s) dans le fichier (même matricule, ou même nom et prénom).</Notice>}
       <p class="small muted">Colonnes reconnues par leur titre : Nom (ou « Nom et prénom »), Prénom, Matricule, Fonction / Grade (CDB, OPL, TRI…), Base, Type avion. Lu sur cet appareil uniquement. Un pilote déjà présent (même matricule, ou même nom et prénom) est mis à jour ; aucun autre rapprochement automatique.</p>
       {rows.length ? <div class="table-wrap" style={{ maxHeight: '52dvh', marginTop: '10px' }}><table class="table"><thead><tr><th>Nom</th><th>Prénom</th><th>Matricule</th><th>Fonction</th><th>Base</th><th></th></tr></thead>
         <tbody>{rows.map((r) => <tr><td>{r.lastName}</td><td>{r.firstName}</td><td>{r.employeeNumber}</td><td>{r.rank} {r.role}</td><td>{r.base}</td><td class="xs" style={{ color: match(r) ? '#22D3EE' : r.warnings.length ? 'var(--orange)' : undefined }}>{match(r) ? 'Mise à jour' : r.warnings.join(' ')}</td></tr>)}</tbody></table></div>
@@ -715,6 +818,8 @@ export function PersonDetail({ id }: { id: string }) {
   const rule = getData().settings.lcRule
   const st = pilotStatus(p, t)
   const { m, lc, nextSim, lastSim, swaps, tracks, cases, openTasks, follow } = st
+  const myPeqs = list('peqs').filter((x) => x.members.some(m))
+  const qtData = list('simSessions').map((s) => ({ day: s.date, code: parseSimCode(s.code) })).filter((x): x is { day: string; code: NonNullable<ReturnType<typeof parseSimCode>> } => !!x.code)
   const notes = list('notes').filter((n) => m(n.person) || m(n.content))
   const memos = list('memos').filter((x) => m(x.rawTranscript + ' ' + x.correctedTranscript))
   const expiry = lc && rule.validatedByUser && lc.lastCheck ? lcExpiry(rule, lc.lastCheck) : null
@@ -766,6 +871,14 @@ export function PersonDetail({ id }: { id: string }) {
             {swaps.length > 0 && <Badge tone="orange" icon="⇄">{swaps.length} permutation(s) en cours</Badge>}
           </div>
         </Box>
+        {myPeqs.map((pq) => { const pr = qtProgress(qtData, pq.crew, t); return (
+          <Box title={`Qualification de type – PEQ ${pq.crew}`} icon="plane" onClick={() => navigate('/simulateur?v=qt')}>
+            <div style={{ borderLeft: `5px solid ${peqColor(pq.crew)}`, paddingLeft: '10px' }}>
+              <Progress value={pr.completedCount} total={QT_STEPS.length} label="Séances passées au planning" />
+              <span class="small" style={{ display: 'block', marginTop: '6px' }}>Prochaine étape : <b>{pr.next ? `${pr.next.title}${pr.planned[pr.next.id] ? ' · ' + frShort(pr.planned[pr.next.id]) : ' (non programmée)'}` : '—'}</b></span>
+              <span class="xs muted">Équipage : {pq.members.join(' / ')}</span>
+            </div>
+          </Box>) })}
         <Box title="Formation en cours" icon="route">
           {tracks.length ? tracks.map((x) => { const done = x.steps.filter((s) => s.status === 'DONE').length; return (
             <button class="ph-row" style={{ gridTemplateColumns: '1fr auto 14px', marginBottom: '6px' }} onClick={() => navigate(`/suivi/${x.type.toLowerCase()}/${x.id}`)}>
