@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [1.5.0] — 2026-12-13 — Import Numbers et PDF, mises à jour automatiques
+- Import direct des fichiers **Numbers** (et .xls, .ods) via la bibliothèque SheetJS 0.18.5, chargée seulement au moment d'un import ; lecture locale.
+- Import des **tableaux PDF** (Line Checks) via pdf.js 4.10 : lignes et colonnes reconstruites à partir de la position du texte ; aperçu avant enregistrement. Les PDF scannés (images) ne sont pas lisibles.
+- Mises à jour automatiques : vérification de la version publiée à chaque retour au premier plan, rechargement si nécessaire (les données ne sont pas touchées). Numéro de version affiché dans Paramètres.
+- iPad : contenu décalé sous la barre d'état (zone floutée et non cliquable en mode écran d'accueil).
+- Note : SheetJS 0.18.5 fait l'objet d'avis de sécurité (fichiers malveillants) ; il ne lit ici que les fichiers choisis par l'utilisateur, sur son appareil.
+
 ## [1.4.0] — 2026-12-13 — iPhone selon le modèle « mobile » + épaulette 4 galons
 - Épaulette de commandant de bord redessinée avec 4 galons (dessin vectoriel).
 - iPhone : système du modèle mobile (palette #080F19 / #152338 / #3B82F6 / #22D3EE / #FF8A00 / #FFC857, SF Pro), barre de navigation avec micro central lumineux, écran d'ouverture (logo sur la piste).

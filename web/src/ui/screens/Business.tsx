@@ -313,7 +313,7 @@ function SimImportSheet({ entries, onClose }: { entries: SimImportEntry[]; onClo
   }
   return (
     <Sheet title="Import du planning simulateur" onClose={onClose} wide>
-      <p class="small muted" style={{ marginBottom: '10px' }}>Fichier Excel (.xlsx) ou CSV. Format : une ligne par jour (date, puis instructeurs S1, S2…) suivie d'une ligne avec les séances. Vérifiez avant d'importer — les doublons exacts sont ignorés.</p>
+      <p class="small muted" style={{ marginBottom: '10px' }}>Fichier Numbers, Excel ou CSV. Format : une ligne par jour (date, puis instructeurs S1, S2…) suivie d'une ligne avec les séances. Vérifiez avant d'importer — les doublons exacts sont ignorés.</p>
       {entries.length ? <div class="table-wrap" style={{ maxHeight: '50dvh' }}><table class="table"><thead><tr><th>Date</th><th>Créneau</th><th>Séance</th><th>Type</th><th>Instructeur</th></tr></thead>
         <tbody>{entries.map((e) => <tr><td>{frShort(e.day)}</td><td>S{e.slot}</td><td>{e.code.raw}</td><td>{SIM_KIND_LABEL[e.code.kind]}</td><td>{e.instructor}</td></tr>)}</tbody></table></div> : <Empty icon="upload" title="Aucune séance reconnue dans ce fichier" />}
       <div class="row" style={{ justifyContent: 'flex-end', marginTop: '14px' }}><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" disabled={!entries.length} onClick={go}>Importer {entries.length} séance(s)</Btn></div>
@@ -348,7 +348,7 @@ export function LineChecks({ route }: { route: Route }) {
     <div class="page">
       <div class="page-head">
         <h1>Line Checks</h1>
-        <div class="row wrap"><Btn icon="upload" onClick={() => pickTable((sh) => setImp(sh.flatMap((x) => parseLineCheckRows(x.rows, t, /(^|\W)(fo|opl|copilote)/i.test(x.name) ? 'FO' : 'CDB'))))}>Importer (Excel / CSV)</Btn><Btn icon="download" kind="ghost" title="Exporter CSV" onClick={exportCSV} /><Btn kind="primary" icon="plus" onClick={() => setEdit('new')}>Pilote</Btn></div>
+        <div class="row wrap"><Btn icon="upload" onClick={() => pickTable((sh) => setImp(sh.flatMap((x) => parseLineCheckRows(x.rows, t, /(^|\W)(fo|opl|copilote)/i.test(x.name) ? 'FO' : 'CDB'))))}>Importer (Numbers, Excel, PDF)</Btn><Btn icon="download" kind="ghost" title="Exporter CSV" onClick={exportCSV} /><Btn kind="primary" icon="plus" onClick={() => setEdit('new')}>Pilote</Btn></div>
       </div>
       {!rule.validatedByUser ? (
         <Notice tone="orange" icon="doc">Échéance calculée <strong>désactivée</strong> : la règle « fin du mois du contrôle + {rule.validityMonths} mois ; renouvellement dans les {rule.renewalWindowMonths} derniers mois » ({rule.source}) doit être validée par vous selon le document officiel en vigueur. <a href="#/parametres?s=rules">Vérifier et valider la règle</a></Notice>
@@ -371,7 +371,7 @@ export function LineChecks({ route }: { route: Route }) {
             <td>{l.plannedDate ? frShort(l.plannedDate) : '—'}</td><td>{l.checker}</td><td>{l.documentReceived ? '✓ reçu' : '—'}</td>
             <td><Badge tone={LINE_CHECK_STATUS[l.status].tone} icon={LINE_CHECK_STATUS[l.status].icon}>{LINE_CHECK_STATUS[l.status].label}</Badge></td><td class="small">{l.observation}</td>
           </tr>) })}</tbody>
-      </table></div> : <Card><Empty icon="seal" title="Aucun pilote dans cette liste">Importez votre tableau (Excel, ou Numbers exporté en Excel) ou ajoutez un pilote.</Empty></Card>}
+      </table></div> : <Card><Empty icon="seal" title="Aucun pilote dans cette liste">Importez votre tableau (Numbers, Excel ou PDF) ou ajoutez un pilote.</Empty></Card>}
       <p class="xs muted" style={{ marginTop: '8px' }}>Codes : OK = effectué · date seule = programmé · PP = à reprogrammer · « LC pas » = Line Check non reçu. Les échéances réglementaires doivent être validées selon les documents officiels applicables.</p>
       {edit && <LineCheckSheet l={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
       {imp && <LineCheckImport rows={imp} onClose={() => setImp(null)} />}
@@ -430,7 +430,7 @@ function LineCheckImport({ rows, onClose }: { rows: LineCheckImportRow[]; onClos
   }
   return (
     <Sheet title="Import du tableau Line Checks" onClose={onClose} wide>
-      <p class="small muted">Fichier Excel (.xlsx) ou CSV. Les colonnes sont reconnues par leur titre (Nom, Matricule, Base, Dernier LC, Date prévue, Statut, Observation…). Une feuille nommée « FO » est importée comme copilotes. Le fichier est lu <strong>sur cet appareil</strong> uniquement.</p>
+      <p class="small muted">Fichier Numbers, Excel, CSV ou PDF (tableau). Les colonnes sont reconnues par leur titre (Nom, Matricule, Base, Dernier LC, Date prévue, Statut, Observation…). Une feuille nommée « FO » est importée comme copilotes. Le fichier est lu <strong>sur cet appareil</strong> uniquement.</p>
       <div class="row" style={{ margin: '10px 0' }}><Seg value={mode} options={[['merge', 'Mettre à jour les pilotes existants'], ['add', 'Tout ajouter']]} onChange={setMode} /></div>
       {rows.length ? <div class="table-wrap" style={{ maxHeight: '50dvh' }}><table class="table"><thead><tr><th>Nom</th><th>Pop.</th><th>Dernier LC</th><th>Prévu</th><th>Statut</th><th>Remarques</th></tr></thead>
         <tbody>{rows.map((r) => <tr><td>{r.name}</td><td>{r.population}</td><td>{r.lastCheck ? frShort(r.lastCheck) : '—'}</td><td>{r.plannedDate ? frShort(r.plannedDate) : '—'}</td><td><Badge tone={LINE_CHECK_STATUS[r.status].tone}>{LINE_CHECK_STATUS[r.status].label}</Badge></td><td class="xs" style={{ color: r.warnings.length ? 'var(--orange)' : undefined }}>{r.warnings.join(' ')}</td></tr>)}</tbody></table></div> : <Empty icon="upload" title="Aucune ligne reconnue" />}

@@ -1,3 +1,4 @@
+import { readPdfTable } from './pdftable'
 // Lecture LOCALE des classeurs Excel (.xlsx) — sans bibliothèque ni envoi réseau.
 // Un .xlsx est une archive ZIP de fichiers XML : on lit la table des matières de l'archive,
 // on décompresse les feuilles (DecompressionStream « deflate-raw ») et on extrait les cellules.
@@ -137,13 +138,33 @@ export function csvToRows(text: string): string[][] {
 
 export class UnsupportedFileError extends Error {}
 
+/** Lecture par la bibliothèque SheetJS (chargée seulement à la demande) : Numbers, ancien Excel, OpenDocument. */
+async function readWithSheetJS(buf: ArrayBuffer): Promise<Sheet[]> {
+  const X = await import('xlsx')
+  const wb = X.read(new Uint8Array(buf), { type: 'array', cellDates: true })
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return wb.SheetNames.map((name) => {
+    const raw = X.utils.sheet_to_json<unknown[]>(wb.Sheets[name], { header: 1, raw: true, defval: '' })
+    const rows = raw.map((r) => r.map((v) => v instanceof Date ? `${pad(v.getDate())}/${pad(v.getMonth() + 1)}/${v.getFullYear()}` : String(v ?? '').trim()))
+    return { name, rows }
+  })
+}
+
 /** Lit un fichier tableau choisi par l'utilisateur. Rien ne quitte l'appareil. */
 export async function readTableFile(file: File): Promise<Sheet[]> {
   const n = file.name.toLowerCase()
-  if (n.endsWith('.xlsx') || n.endsWith('.xlsm')) return readXlsx(await file.arrayBuffer())
+  if (n.endsWith('.xlsx') || n.endsWith('.xlsm')) {
+    const buf = await file.arrayBuffer()
+    try { return await readXlsx(buf) } catch { return readWithSheetJS(buf) }
+  }
   if (n.endsWith('.csv') || n.endsWith('.txt') || n.endsWith('.tsv') || file.type.startsWith('text/')) return [{ name: file.name, rows: csvToRows(await file.text()) }]
-  if (n.endsWith('.numbers')) throw new UnsupportedFileError("Les fichiers Numbers ne peuvent pas être lus directement. Dans Numbers : bouton ⋯ (ou Partager) → Exporter → Excel, puis choisissez le fichier .xlsx ici.")
-  if (n.endsWith('.xls')) throw new UnsupportedFileError("Ancien format Excel (.xls) : ouvrez-le dans Numbers ou Excel puis exportez-le en .xlsx.")
-  if (n.endsWith('.pdf')) throw new UnsupportedFileError("Un PDF ne peut pas être importé comme tableau. Utilisez le fichier Excel ou Numbers d'origine (exporté en .xlsx). Pour simplement consulter le PDF : Documentation → Joindre un fichier.")
-  throw new UnsupportedFileError('Format non reconnu. Formats acceptés : Excel (.xlsx) ou CSV.')
+  if (n.endsWith('.numbers') || n.endsWith('.xls') || n.endsWith('.ods')) {
+    try { return await readWithSheetJS(await file.arrayBuffer()) } catch {
+      throw new UnsupportedFileError("Ce fichier n'a pas pu être lu. Dans Numbers : ⋯ → Exporter → Excel, puis choisissez le fichier .xlsx obtenu.")
+    }
+  }
+  if (n.endsWith('.pdf')) return readPdfTable(file)
+  throw new UnsupportedFileError('Format non reconnu. Formats acceptés : Numbers, Excel, CSV ou PDF (tableau).')
 }
+
+export { readPdfTable }

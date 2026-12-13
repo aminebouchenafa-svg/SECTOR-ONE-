@@ -1,7 +1,7 @@
 // Service worker SECTOR ONE : met en cache l'INTERFACE de l'application (jamais les données,
 // qui restent chiffrées dans IndexedDB). Réseau d'abord pour la page (mises à jour), cache d'abord
 // pour les fichiers versionnés ; fonctionne hors connexion.
-const CACHE = 'sectorone-shell-v1'
+const CACHE = 'sectorone-shell-v2'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon-192.png'])).then(() => self.skipWaiting()))
@@ -16,6 +16,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return
   const url = new URL(req.url)
   if (url.origin !== location.origin) return
+  if (url.pathname.endsWith('/version.json')) return
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); return res })
       .catch(() => caches.match('./index.html').then((r) => r || caches.match('./'))))

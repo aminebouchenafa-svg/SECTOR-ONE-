@@ -28,6 +28,7 @@ export function Settings({ route }: { route: Route }) {
         <h1 style={{ marginBottom: '14px' }}>Paramètres</h1>
         <BackupReminder />
         <Card><div class="list">{TABS.map(([k, l, i]) => <Row icon={i} title={l} onClick={() => navigate(`/parametres?s=${k}`)} right={<Icon name="chevron" size={16} />} />)}</div></Card>
+        <p class="xs muted" style={{ marginTop: '10px', textAlign: 'center' }}>Version {__APP_VERSION__} · les mises à jour s'installent seules à l'ouverture</p>
       </div>
     )
   }
