@@ -153,6 +153,7 @@ export interface Person extends Base {
   contact: string
   notes: string
   tags: string[]
+  base?: string
 }
 
 export interface LineCheck extends Base {

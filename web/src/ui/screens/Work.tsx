@@ -12,6 +12,8 @@ import { ask, SAMPLE_QUESTIONS, type Answer } from '../../services/assistant'
 import { snooze, remindersToICS, eventsToICS, askNotificationPermission, openTarget } from '../../services/reminders'
 import { downloadBlob } from '../../store/backup'
 import { newMemo } from './Capture'
+import { pilotStatus } from './Business'
+import { LINE_CHECK_STATUS } from '../../core/rules'
 import type { Task, TrainingCase } from '../../store/types'
 
 // --- Dossiers -------------------------------------------------------------------------------------
@@ -607,6 +609,22 @@ export function Search() {
       {!q && hist.length > 0 && <div class="row wrap" style={{ marginTop: '10px' }}><span class="xs muted">Récent :</span>{hist.map((h) => <button class="chip" style={{ '--c': 'var(--accent)' } as JSX.CSSProperties} onClick={() => setQ(h)}>{h}</button>)}</div>}
       {types.length > 1 && <div class="row wrap" style={{ marginTop: '10px' }}><button class={`chip ${!filter ? 'on' : ''}`} style={{ '--c': 'var(--accent)' } as JSX.CSSProperties} onClick={() => setFilter(null)}>Tout ({hits.length})</button>{types.map((t) => <button class={`chip ${filter === t ? 'on' : ''}`} style={{ '--c': 'var(--accent)' } as JSX.CSSProperties} onClick={() => setFilter(t)}>{t} ({hits.filter((h) => h.type === t).length})</button>)}</div>}
       <div style={{ marginTop: '14px' }}>
+        {dq.length >= 2 && shown.some((h) => h.type === 'Équipages') && (
+          <div class="col" style={{ marginBottom: '12px' }}>
+            {shown.filter((h) => h.type === 'Équipages').slice(0, 3).map((h) => { const p = byId('people', h.id); if (!p) return null; const st = pilotStatus(p, today()); return (
+              <Card onClick={() => { remember(dq); navigate(h.route) }}>
+                <div class="row between wrap"><strong style={{ fontSize: '1.1rem' }}><Icon name="person" size={18} /> {p.lastName} {p.firstName}</strong><span class="small muted">{[p.rank, p.employeeNumber, p.base].filter(Boolean).join(' · ')}</span></div>
+                <div class="row wrap" style={{ marginTop: '8px' }}>
+                  {st.lc ? <Badge tone={LINE_CHECK_STATUS[st.lc.status].tone} icon={LINE_CHECK_STATUS[st.lc.status].icon}>LC : {LINE_CHECK_STATUS[st.lc.status].label}{st.lc.lastCheck ? ` (dernier ${frShort(st.lc.lastCheck)})` : ''}</Badge> : <Badge tone="grey">LC : non suivi</Badge>}
+                  <Badge tone={st.nextSim ? 'blue' : 'grey'} icon="◷">Simu : {st.nextSim ? `${frShort(st.nextSim.date)} · ${st.nextSim.code}` : 'aucune séance prévue'}</Badge>
+                  {st.tracks.map((x) => <Badge tone="violet">{x.type === 'EVAL' ? 'Vols éval.' : x.type === 'PL' ? 'PL' : 'Instruction ligne'} {x.steps.filter((s) => s.status === 'DONE').length}/{x.total}</Badge>)}
+                  {st.overdue > 0 && <Badge tone="red" icon="⏰">{st.overdue} en retard</Badge>}
+                  {st.cases.length > 0 && <Badge tone="grey">{st.cases.length} dossier(s)</Badge>}
+                </div>
+              </Card>
+            ) })}
+          </div>
+        )}
         {dq.length >= 2 ? (shown.length ? <Card><div class="list">{shown.map((h) => <Row icon={h.icon} title={h.title} subtitle={<><Badge tone="grey">{h.type}</Badge>{h.date && <span>{fmtDayNice(h.date)}</span>}<span class="ellipsis">{h.snippet}</span></>} onClick={() => { remember(dq); navigate(h.route) }} />)}</div></Card>
           : <Card><Empty icon="search" title="Aucun résultat" /></Card>) : <p class="small muted">Tapez au moins 2 caractères. La recherche couvre dossiers, tâches, notes, transcriptions, personnel, agenda, relances, Line Checks, simulateur, suivis, cours, projets et documents.</p>}
       </div>

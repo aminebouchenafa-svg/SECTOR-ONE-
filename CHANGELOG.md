@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [1.6.0] — 2026-12-13 — Effectif des pilotes et état de formation
+- Équipages : import de l'effectif (Numbers, Excel, CSV, PDF) — colonnes reconnues par leur titre (Nom ou « Nom et prénom », Prénom, Matricule, Fonction CDB/OPL/TRI…, Base) ; mise à jour par matricule ou nom + prénom exacts, sans autre fusion automatique.
+- Fiche pilote = état de formation : Line Check (statut, dernier, programmé, fin de validité si la règle est validée), simulateur (prochaine et dernière séance, permutations), suivis d'instruction/évaluation, échéances, dossiers, tâches, relances, notes et mémos.
+- Rapprochement par nom de famille, avec prénom ou initiale exigés en cas d'homonymes ; ou par matricule pour les Line Checks.
+- Recherche : les pilotes apparaissent en premier, avec leur état (Line Check, prochaine séance simulateur, suivis, retards).
+
 ## [1.5.0] — 2026-12-13 — Import Numbers et PDF, mises à jour automatiques
 - Import direct des fichiers **Numbers** (et .xls, .ods) via la bibliothèque SheetJS 0.18.5, chargée seulement au moment d'un import ; lecture locale.
 - Import des **tableaux PDF** (Line Checks) via pdf.js 4.10 : lignes et colonnes reconstruites à partir de la position du texte ; aperçu avant enregistrement. Les PDF scannés (images) ne sont pas lisibles.

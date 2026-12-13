@@ -374,3 +374,47 @@ function parsePlanningDay(raw: string, today: ISODay): ISODay | null {
   if (parts[2]) { const yy = parseInt(parts[2], 10); y = yy < 100 ? 2000 + yy : yy }
   return makeDay(y, m, d)
 }
+
+// ---------------------------------------------------------------------------
+// Effectif des pilotes (liste du personnel) — colonnes reconnues par leur titre.
+
+export interface RosterRow { lastName: string; firstName: string; employeeNumber: string; rank: string; role: string; base: string; aircraftType: string; warnings: string[] }
+
+/** « BENALI Karim » → nom BENALI, prénom Karim (le nom est en majuscules). */
+export function splitFullName(full: string): { lastName: string; firstName: string } {
+  const parts = full.trim().split(/\s+/)
+  const upper = parts.filter((p) => p.length > 1 && p === p.toUpperCase() && /\p{L}/u.test(p))
+  if (upper.length && upper.length < parts.length) return { lastName: upper.join(' '), firstName: parts.filter((p) => !upper.includes(p)).join(' ') }
+  if (parts.length === 1) return { lastName: parts[0], firstName: '' }
+  return { lastName: parts[0], firstName: parts.slice(1).join(' ') }
+}
+
+const RANKS: [RegExp, string][] = [[/\b(cdb|commandant|captain|cpt)\b/, 'CDB'], [/\b(opl|fo|copilote|first officer|officier pilote)\b/, 'OPL']]
+const ROLES = /\b(tri|tre|sfi|sfe|instructeur|examinateur)\b/g
+
+export function parseRosterRows(rows: string[][]): RosterRow[] {
+  const headerIdx = rows.findIndex((r) => r.some((c) => fold(c).includes('nom')))
+  const h = headerIdx >= 0 ? rows[headerIdx].map((x) => fold(x)) : []
+  const find = (...keys: string[]) => h.findIndex((x) => keys.some((k) => x.includes(k)))
+  const col = {
+    first: h.findIndex((x) => x.trim().startsWith('prenom')),
+    name: h.findIndex((x) => x.includes('nom') && !x.trim().startsWith('prenom')), emp: find('matric', 'n° emp', 'id'),
+    rank: find('grade', 'fonction', 'qualif', 'poste', 'pop'), base: find('base', 'escale'), type: find('type', 'avion', 'flotte')
+  }
+  if (headerIdx < 0) Object.assign(col, { emp: 0, name: 1, first: 2, rank: 3, base: 4, type: -1 })
+  const out: RosterRow[] = []
+  rows.forEach((r, i) => {
+    if (i <= headerIdx) return
+    const c = (k: number) => (k >= 0 ? (r[k] ?? '').trim() : '')
+    let lastName = c(col.name), firstName = c(col.first)
+    if (!lastName || fold(lastName) === 'nom') return
+    if (!firstName && /\s/.test(lastName)) ({ lastName, firstName } = splitFullName(lastName))
+    const rk = fold(c(col.rank))
+    const rank = RANKS.find(([re]) => re.test(rk))?.[1] ?? ''
+    const role = [...new Set((rk.match(ROLES) ?? []).map((x) => x.toUpperCase()))].join(', ')
+    const warnings: string[] = []
+    if (!rank) warnings.push('Fonction (CDB / OPL) non reconnue.')
+    out.push({ lastName, firstName, employeeNumber: c(col.emp), rank, role, base: c(col.base), aircraftType: c(col.type) || 'B737', warnings })
+  })
+  return out
+}

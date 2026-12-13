@@ -263,6 +263,7 @@ function PersonSheet({ id, preset }: { id?: string; preset?: Partial<Person> }) 
         <Field label="Fonction"><TextInput value={p.role} onInput={(v) => set({ role: v })} placeholder="Pilote, TRI, TRE…" /></Field>
         <Field label="Matricule (facultatif)"><TextInput value={p.employeeNumber} onInput={(v) => set({ employeeNumber: v })} /></Field>
         <Field label="Type avion"><TextInput value={p.aircraftType} onInput={(v) => set({ aircraftType: v })} /></Field>
+        <Field label="Base"><TextInput value={p.base ?? ''} onInput={(v) => set({ base: v })} /></Field>
         <Field label="Contact professionnel (facultatif)" full><TextInput value={p.contact} onInput={(v) => set({ contact: v })} /></Field>
         <Field label="Étiquettes" full><TextInput value={tags} onInput={setTags} placeholder="Candidat TRI, …" /></Field>
         <Field label="Notes" full><TextArea value={p.notes} onInput={(v) => set({ notes: v })} /></Field>

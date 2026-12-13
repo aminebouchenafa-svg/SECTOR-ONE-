@@ -100,12 +100,12 @@ export function searchAll(q: string, filter: string | null = null): SearchHit[] 
   const push = (type: string, icon: string, id: string, title: string, body: string, route: string, date?: string | null) => {
     if (!filter || filter === type) hits.push({ type, icon, id, title, snippet: snip(body || title), route, date })
   }
+  for (const p of list('people')) if (test(p.firstName, p.lastName, p.employeeNumber, p.notes, p.tags.join(' '), p.role)) push('Équipages', 'person', p.id, `${p.lastName} ${p.firstName}`.trim(), p.notes, `/personnel/${p.id}`)
   for (const c of list('cases')) if (test(c.title, c.description, c.people.join(' '), c.tags.join(' '), c.subcategory, c.history.map((h) => h.text).join(' ')))
     push('Dossiers', 'folder', c.id, c.title, `${c.people.join(', ')} ${c.description}`, `/dossiers/${c.id}`, c.eventDate ?? c.dueDate)
   for (const t of list('tasks')) if (test(t.title, t.description, t.person)) push('Tâches', 'checkbox', t.id, t.title, t.description, t.caseId ? `/dossiers/${t.caseId}` : '/taches', t.dueDate)
   for (const n of list('notes')) if (test(n.title, n.content, n.person)) push('Notes', 'note', n.id, n.title || 'Note', n.content, `/notes/${n.id}`, n.updatedAt.slice(0, 10))
   for (const m of list('memos')) if (test(m.title, m.correctedTranscript, m.rawTranscript, m.summary)) push('Mémos', 'mic', m.id, m.title, m.correctedTranscript || m.rawTranscript, `/memos/${m.id}`, m.recordedAt.slice(0, 10))
-  for (const p of list('people')) if (test(p.firstName, p.lastName, p.employeeNumber, p.notes, p.tags.join(' '), p.role)) push('Personnel', 'person', p.id, `${p.rank} ${p.firstName} ${p.lastName}`.trim(), p.notes, `/personnel/${p.id}`)
   for (const e of list('events')) if (test(e.title, e.notes, e.location)) push('Agenda', 'calendar', e.id, e.title, e.notes, `/agenda?d=${e.date}`, e.date)
   for (const f of list('followUps')) if (test(f.subject, f.recipient, f.service)) push('Relances', 'reply', f.id, f.subject, f.recipient, '/relances', f.nextDate)
   for (const l of list('lineChecks')) if (test(l.name, l.observation, l.employeeNumber)) push('Line Checks', 'seal', l.id, l.name, l.observation, `/line-checks?q=${encodeURIComponent(l.name)}`, l.plannedDate)

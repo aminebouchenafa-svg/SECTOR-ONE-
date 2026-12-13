@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'preact/hooks'
-import type { JSX } from 'preact'
+import type { ComponentChildren, JSX } from 'preact'
 import { Badge, Btn, Card, Check, Empty, Field, Notice, Progress, Row, Seg, Select, Sheet, TextArea, TextInput, confirmAction, fmtDateTime, fmtDayNice, today, toast, DemoBadge, CaseStatusBadge, category, PriorityBadge } from '../kit'
 import { Icon } from '../icons'
 import { navigate, type Route } from '../router'
 import { byId, create, getData, list, mutate, remove, update, useStore } from '../../store/store'
 import { addDays, frShort, daysBetween, type ISODay } from '../../core/dates'
-import { DEFAULT_SLOTS, LINE_CHECK_STATUS, QT_SOURCE, QT_STEPS, SIM_KIND_LABEL, lcExpiry, parseLineCheckRows, parseSimCode, parseSimPlanningRows, qtProgress, similarPeople, type LineCheckImportRow, type LineCheckStatus, type SimImportEntry } from '../../core/rules'
+import { parseRosterRows, type RosterRow, DEFAULT_SLOTS, LINE_CHECK_STATUS, QT_SOURCE, QT_STEPS, SIM_KIND_LABEL, lcExpiry, parseLineCheckRows, parseSimCode, parseSimPlanningRows, qtProgress, similarPeople, type LineCheckImportRow, type LineCheckStatus, type SimImportEntry } from '../../core/rules'
 import { PRIORITY, type Priority } from '../../core/model'
 import { downloadBlob } from '../../store/backup'
 import { openSheet } from '../sheets'
 import { uid, fold } from '../../core/text'
 import cockpitImg from '../../assets/ck/cockpit.jpg'
 import { readTableFile, type Sheet as TableSheet } from '../../core/xlsx'
-import type { CourseStatus, GroundCourse, LineCheck, Project, ProjectStatus, SimSession, SimStatus, SimSwap, Track, TrackType } from '../../store/types'
+import type { Person, CourseStatus, GroundCourse, LineCheck, Project, ProjectStatus, SimSession, SimStatus, SimSwap, Track, TrackType } from '../../store/types'
 
 const SIM_STATUS: Record<SimStatus, { label: string; tone: 'blue' | 'yellow' | 'green' | 'grey' | 'orange' | 'red'; icon: string }> = {
   SCHEDULED: { label: 'Programmé', tone: 'blue', icon: '◷' }, SWAP_REQUESTED: { label: 'Permutation demandée', tone: 'yellow', icon: '⇄' },
@@ -618,16 +618,92 @@ function CourseSheet({ c, onClose }: { c: GroundCourse | null; onClose: () => vo
 export function People() {
   useStore()
   const [q, setQ] = useState('')
-  const people = list('people').filter((p) => !q || fold(`${p.firstName} ${p.lastName} ${p.employeeNumber} ${p.tags.join(' ')}`).includes(fold(q))).sort((a, b) => a.lastName.localeCompare(b.lastName))
+  const [imp, setImp] = useState<RosterRow[] | null>(null)
+  const [pop, setPop] = useState<'all' | 'CDB' | 'OPL'>('all')
+  const people = list('people').filter((p) => (pop === 'all' || p.rank === pop) && (!q || fold(`${p.firstName} ${p.lastName} ${p.employeeNumber} ${p.tags.join(' ')} ${p.base ?? ''}`).includes(fold(q)))).sort((a, b) => a.lastName.localeCompare(b.lastName))
   const dups = similarPeople(list('people'))
+  const t = today()
   return (
     <div class="page">
-      <div class="page-head"><h1>Personnel</h1><Btn kind="primary" icon="plus" onClick={() => openSheet({ type: 'person' })}>Nouvelle fiche</Btn></div>
+      <div class="page-head"><h1>Équipages</h1>
+        <div class="row wrap"><Btn icon="upload" onClick={() => pickTable((sh) => setImp(sh.flatMap((x) => parseRosterRows(x.rows))))}>Importer l'effectif</Btn><Btn kind="primary" icon="plus" onClick={() => openSheet({ type: 'person' })}>Pilote</Btn></div>
+      </div>
       {dups.length > 0 && <Notice tone="orange" icon="people">Doublons possibles (à vérifier, jamais fusionnés automatiquement) : {dups.map(([a, b]) => `${a.lastName} / ${b.lastName}`).join(' · ')}</Notice>}
-      <div style={{ margin: '12px 0' }}><TextInput value={q} onInput={setQ} placeholder="Rechercher un nom, une étiquette…" /></div>
-      <Card>{people.length ? <div class="list">{people.map((p) => <Row icon="person" title={<>{p.rank} {p.lastName} {p.firstName} <DemoBadge on={p.isDemo} /></>} subtitle={<>{p.role && <span>{p.role}</span>}{p.tags.map((x) => <Badge tone="violet">{x}</Badge>)}</>} onClick={() => navigate(`/personnel/${p.id}`)} />)}</div> : <Empty icon="person" title="Aucune fiche" />}</Card>
+      <div class="row wrap" style={{ margin: '12px 0' }}>
+        <div class="grow" style={{ minWidth: '220px' }}><TextInput value={q} onInput={setQ} placeholder="Nom, prénom, matricule, base…" /></div>
+        <Seg value={pop} options={[['all', `Tous (${list('people').length})`], ['CDB', 'CDB'], ['OPL', 'OPL']]} onChange={setPop} />
+      </div>
+      <Card>{people.length ? <div class="list">{people.slice(0, 300).map((p) => {
+        const st = pilotStatus(p, t)
+        return <Row icon="person" onClick={() => navigate(`/personnel/${p.id}`)} title={<>{p.lastName} {p.firstName} <DemoBadge on={p.isDemo} /></>}
+          subtitle={<>{p.rank && <Badge tone="blue">{p.rank}</Badge>}{p.employeeNumber && <span>{p.employeeNumber}</span>}{p.base && <span>{p.base}</span>}
+            {st.lc && <Badge tone={LINE_CHECK_STATUS[st.lc.status].tone} icon={LINE_CHECK_STATUS[st.lc.status].icon}>LC : {LINE_CHECK_STATUS[st.lc.status].label}</Badge>}
+            {st.nextSim && <Badge tone="blue" icon="◷">Simu {shortD(st.nextSim.date)}</Badge>}
+            {st.overdue > 0 && <Badge tone="red" icon="⏰">{st.overdue} en retard</Badge>}
+            {p.tags.map((x) => <Badge tone="violet">{x}</Badge>)}</>} />
+      })}</div> : <Empty icon="person" title="Aucun pilote">Importez la liste de l'effectif (Numbers, Excel, CSV ou PDF) : nom, prénom, matricule, fonction, base.</Empty>}</Card>
+      {people.length > 300 && <p class="xs muted">300 premiers affichés : affinez la recherche.</p>}
+      {imp && <RosterImport rows={imp} onClose={() => setImp(null)} />}
     </div>
   )
+}
+
+function RosterImport({ rows, onClose }: { rows: RosterRow[]; onClose: () => void }) {
+  const existing = list('people')
+  const match = (r: RosterRow) => existing.find((p) => (r.employeeNumber && p.employeeNumber === r.employeeNumber) || (fold(p.lastName) === fold(r.lastName) && fold(p.firstName) === fold(r.firstName) && !!r.firstName))
+  const go = () => {
+    let added = 0, updated = 0
+    mutate((d) => {
+      const now = new Date().toISOString()
+      for (const r of rows) {
+        const ex = match(r) ? d.people.find((p) => p.id === match(r)!.id) : undefined
+        const fields = { lastName: r.lastName, firstName: r.firstName, employeeNumber: r.employeeNumber, rank: r.rank, base: r.base, aircraftType: r.aircraftType }
+        if (ex) { Object.assign(ex, Object.fromEntries(Object.entries(fields).filter(([, v]) => v)), { role: r.role || ex.role, updatedAt: now }); updated++ }
+        else { d.people.push({ id: uid(), createdAt: now, updatedAt: now, ...fields, role: r.role || 'Pilote', contact: '', notes: '', tags: [] }); added++ }
+      }
+    }, { entityType: 'people', action: 'Import', detail: `Import de l'effectif : ${rows.length} pilote(s)` })
+    onClose(); toast(`${added} ajouté(s), ${updated} mis à jour`)
+  }
+  return (
+    <Sheet title="Import de l'effectif" onClose={onClose} wide>
+      <p class="small muted">Colonnes reconnues par leur titre : Nom (ou « Nom et prénom »), Prénom, Matricule, Fonction / Grade (CDB, OPL, TRI…), Base, Type avion. Lu sur cet appareil uniquement. Un pilote déjà présent (même matricule, ou même nom et prénom) est mis à jour ; aucun autre rapprochement automatique.</p>
+      {rows.length ? <div class="table-wrap" style={{ maxHeight: '52dvh', marginTop: '10px' }}><table class="table"><thead><tr><th>Nom</th><th>Prénom</th><th>Matricule</th><th>Fonction</th><th>Base</th><th></th></tr></thead>
+        <tbody>{rows.map((r) => <tr><td>{r.lastName}</td><td>{r.firstName}</td><td>{r.employeeNumber}</td><td>{r.rank} {r.role}</td><td>{r.base}</td><td class="xs" style={{ color: match(r) ? '#22D3EE' : r.warnings.length ? 'var(--orange)' : undefined }}>{match(r) ? 'Mise à jour' : r.warnings.join(' ')}</td></tr>)}</tbody></table></div>
+        : <Empty icon="upload" title="Aucun pilote reconnu dans ce fichier">Vérifiez qu'une colonne s'intitule « Nom ».</Empty>}
+      <div class="row" style={{ justifyContent: 'flex-end', marginTop: '14px' }}><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" disabled={!rows.length} onClick={go}>Importer {rows.length} pilote(s)</Btn></div>
+    </Sheet>
+  )
+}
+
+/** Rapproche un texte d'un pilote : nom de famille, et prénom (ou initiale) s'il existe des homonymes. */
+export function personMatcher(p: Person) {
+  const last = fold(p.lastName).trim(), first = fold(p.firstName).trim()
+  const homonyms = list('people').filter((x) => x.id !== p.id && fold(x.lastName).trim() === last).length > 0
+  const re = new RegExp(`(?<![a-z])${last.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z])`)
+  return (s: string | null | undefined) => {
+    if (!s || !last) return false
+    const f = fold(s)
+    if (!re.test(f)) return false
+    if (!homonyms || !first) return true
+    return f.includes(first) || new RegExp(`(?<![a-z])${first[0]}\\.?(?![a-z])`).test(f)
+  }
+}
+
+/** État de formation d'un pilote, calculé à partir des données enregistrées. */
+export function pilotStatus(p: Person, t: ISODay) {
+  const m = personMatcher(p)
+  const lc = list('lineChecks').find((l) => (p.employeeNumber && l.employeeNumber === p.employeeNumber) || m(l.name)) ?? null
+  const sims = list('simSessions').filter((s) => s.participants.some(m) || m(s.code)).sort((a, b) => a.date.localeCompare(b.date))
+  const nextSim = sims.find((s) => s.date >= t && s.status !== 'CANCELLED') ?? null
+  const lastSim = [...sims].reverse().find((s) => s.date < t && s.status !== 'CANCELLED') ?? null
+  const swaps = list('simSwaps').filter((x) => ['REQUESTED', 'PENDING', 'CONFIRMED'].includes(x.status) && x.people.some(m))
+  const tracks = list('tracks').filter((x) => m(x.person))
+  const cases = list('cases').filter((c) => c.people.some(m) || m(c.title))
+  const tasks = list('tasks').filter((x) => m(x.person) || m(x.title) || (x.caseId && cases.some((c) => c.id === x.caseId)))
+  const openTasks = tasks.filter((x) => x.status !== 'DONE' && x.status !== 'CANCELLED')
+  const overdue = openTasks.filter((x) => x.dueDate && x.dueDate < t).length
+  const follow = list('followUps').filter((f) => m(f.subject) || (f.caseId && cases.some((c) => c.id === f.caseId)))
+  return { m, lc, sims, nextSim, lastSim, swaps, tracks, cases, tasks, openTasks, overdue, follow }
 }
 
 export function PersonDetail({ id }: { id: string }) {
@@ -635,48 +711,85 @@ export function PersonDetail({ id }: { id: string }) {
   const p = byId('people', id)
   const [fix, setFix] = useState('')
   if (!p) return <div class="page"><Empty title="Fiche introuvable" /></div>
-  const key = fold(p.lastName)
-  const mentions = (s: string) => fold(s).includes(key)
-  const cases = list('cases').filter((c) => c.people.some(mentions) || mentions(c.title))
-  const tasks = list('tasks').filter((t) => (t.person && mentions(t.person)) || mentions(t.title))
-  const notes = list('notes').filter((n) => (n.person && mentions(n.person)) || mentions(n.content))
-  const memos = list('memos').filter((m) => mentions(m.rawTranscript + ' ' + m.correctedTranscript))
-  const tracks = list('tracks').filter((t) => mentions(t.person))
-  const lcs = list('lineChecks').filter((l) => mentions(l.name))
-  const sims = list('simSessions').filter((s) => s.participants.some(mentions) || mentions(s.code))
-  const follow = list('followUps').filter((f) => mentions(f.subject))
+  const t = today()
+  const rule = getData().settings.lcRule
+  const st = pilotStatus(p, t)
+  const { m, lc, nextSim, lastSim, swaps, tracks, cases, openTasks, follow } = st
+  const notes = list('notes').filter((n) => m(n.person) || m(n.content))
+  const memos = list('memos').filter((x) => m(x.rawTranscript + ' ' + x.correctedTranscript))
+  const expiry = lc && rule.validatedByUser && lc.lastCheck ? lcExpiry(rule, lc.lastCheck) : null
+  const deadlines = [
+    ...openTasks.filter((x) => x.dueDate).map((x) => ({ d: x.dueDate!, l: x.title, r: x.caseId ? `/dossiers/${x.caseId}` : '/taches' })),
+    ...cases.filter((c) => c.dueDate && !['DONE', 'CANCELLED', 'ARCHIVED'].includes(c.status)).map((c) => ({ d: c.dueDate!, l: `Échéance : ${c.title}`, r: `/dossiers/${c.id}` })),
+    ...(lc?.plannedDate && lc.plannedDate >= t ? [{ d: lc.plannedDate, l: 'Line Check programmé', r: `/line-checks?q=${encodeURIComponent(lc.name)}` }] : []),
+    ...(expiry ? [{ d: expiry, l: 'Fin de validité Line Check (calculée)', r: `/line-checks?q=${encodeURIComponent(lc!.name)}` }] : []),
+    ...st.sims.filter((s) => s.date >= t && s.status !== 'CANCELLED').map((s) => ({ d: s.date, l: `Simulateur – ${s.code}`, r: `/simulateur?d=${s.date}` }))
+  ].sort((a, b) => a.d.localeCompare(b.d))
   const rename = () => {
     const to = fix.trim()
     if (!to || !confirmAction(`Remplacer « ${p.lastName} » par « ${to} » dans les dossiers, tâches et suivis liés ? (Les transcriptions originales ne sont pas modifiées.)`)) return
     const re = new RegExp(p.lastName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
     mutate((d) => {
       for (const c of d.cases) if (cases.some((x) => x.id === c.id)) { c.people = c.people.map((x) => x.replace(re, to)); c.title = c.title.replace(re, to) }
-      for (const t of d.tasks) if (tasks.some((x) => x.id === t.id)) { t.title = t.title.replace(re, to); if (t.person) t.person = t.person.replace(re, to) }
-      for (const t of d.tracks) if (tracks.some((x) => x.id === t.id)) t.person = t.person.replace(re, to)
+      for (const tk of d.tasks) if (st.tasks.some((x) => x.id === tk.id)) { tk.title = tk.title.replace(re, to); if (tk.person) tk.person = tk.person.replace(re, to) }
+      for (const tr of d.tracks) if (tracks.some((x) => x.id === tr.id)) tr.person = tr.person.replace(re, to)
       const me = d.people.find((x) => x.id === p.id); if (me) me.lastName = to
     }, { entityType: 'people', entityId: p.id, action: 'Correction', detail: `Nom corrigé : ${p.lastName} → ${to}` })
     setFix('')
   }
-  const Section = ({ title, icon, children, n }: { title: string; icon: string; n: number; children: JSX.Element[] }) => n ? <Card title={`${title} (${n})`} icon={icon}><div class="list">{children}</div></Card> : null
+  const Box = ({ title, icon, children, onClick }: { title: string; icon: string; children: ComponentChildren; onClick?: () => void }) => (
+    <Card title={title} icon={icon} onClick={onClick}>{children}</Card>
+  )
   return (
-    <div class="page" style={{ maxWidth: '1000px' }}>
-      <div class="page-head"><div class="row"><Btn icon="back" kind="ghost" title="Retour" onClick={() => history.back()} /><h1>{p.rank} {p.firstName} {p.lastName}</h1><DemoBadge on={p.isDemo} /></div><Btn icon="edit" onClick={() => openSheet({ type: 'person', id: p.id })}>Modifier</Btn></div>
+    <div class="page" style={{ maxWidth: '1100px' }}>
+      <div class="page-head">
+        <div class="row" style={{ minWidth: 0 }}><Btn icon="back" kind="ghost" title="Retour" onClick={() => history.back()} />
+          <span style={{ width: '52px', height: '52px', borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 800, color: '#fff', background: 'radial-gradient(circle at 30% 30%, #2B4A7A, #0D1A2E)', boxShadow: '0 0 0 2px #22D3EE', flex: 'none' }}>{(p.lastName[0] ?? '') + (p.firstName[0] ?? '')}</span>
+          <div class="col" style={{ gap: 0, minWidth: 0 }}><h1 class="ellipsis">{p.lastName} {p.firstName}</h1><span class="small muted">{[p.rank, p.role, p.employeeNumber && `Matricule ${p.employeeNumber}`, p.base, p.aircraftType].filter(Boolean).join(' · ')}</span></div>
+          <DemoBadge on={p.isDemo} /></div>
+        <Btn icon="edit" onClick={() => openSheet({ type: 'person', id: p.id })}>Modifier</Btn>
+      </div>
+      <div class="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', marginBottom: '16px' }}>
+        <Box title="Line Check" icon="seal" onClick={lc ? () => navigate(`/line-checks?q=${encodeURIComponent(lc.name)}`) : undefined}>
+          {lc ? <div class="col" style={{ gap: '6px' }}>
+            <Badge tone={LINE_CHECK_STATUS[lc.status].tone} icon={LINE_CHECK_STATUS[lc.status].icon}>{LINE_CHECK_STATUS[lc.status].label}</Badge>
+            <span class="small">Dernier : <b>{lc.lastCheck ? frShort(lc.lastCheck) : '—'}</b></span>
+            <span class="small">Programmé : <b>{lc.plannedDate ? frShort(lc.plannedDate) : '—'}</b></span>
+            <span class="small">Fin de validité : <b style={{ color: expiry && expiry < t ? 'var(--red)' : expiry && daysBetween(t, expiry) <= 60 ? 'var(--orange)' : undefined }}>{expiry ? frShort(expiry) : rule.validatedByUser ? '—' : 'règle à valider'}</b></span>
+            {lc.observation && <span class="xs muted">{lc.observation}</span>}
+          </div> : <span class="small muted">Aucun Line Check enregistré pour ce pilote.</span>}
+        </Box>
+        <Box title="Simulateur" icon="gauge" onClick={() => navigate(nextSim ? `/simulateur?d=${nextSim.date}` : '/simulateur')}>
+          <div class="col" style={{ gap: '6px' }}>
+            <span class="small">Prochaine séance : <b>{nextSim ? `${frShort(nextSim.date)}${nextSim.start ? ' ' + nextSim.start : ''} · ${nextSim.code}` : '—'}</b></span>
+            <span class="small">Dernière séance : <b>{lastSim ? `${frShort(lastSim.date)} · ${lastSim.code}` : '—'}</b></span>
+            {swaps.length > 0 && <Badge tone="orange" icon="⇄">{swaps.length} permutation(s) en cours</Badge>}
+          </div>
+        </Box>
+        <Box title="Formation en cours" icon="route">
+          {tracks.length ? tracks.map((x) => { const done = x.steps.filter((s) => s.status === 'DONE').length; return (
+            <button class="ph-row" style={{ gridTemplateColumns: '1fr auto 14px', marginBottom: '6px' }} onClick={() => navigate(`/suivi/${x.type.toLowerCase()}/${x.id}`)}>
+              <span class="small ellipsis">{x.type === 'EVAL' ? "Vols d'évaluation" : x.type === 'PL' ? 'Instruction PL' : 'Instruction en ligne'}</span><b>{done}/{x.total}</b><Icon name="chevron" size={14} /></button>) })
+            : <span class="small muted">Aucun suivi d'instruction ou d'évaluation.</span>}
+        </Box>
+        <Box title="Échéances à venir" icon="calendar">
+          {deadlines.length ? deadlines.slice(0, 6).map((x) => <div class="row" style={{ gap: '8px', padding: '3px 0', cursor: 'pointer' }} onClick={() => navigate(x.r)}><b class="small" style={{ width: '82px', flex: 'none', color: x.d < t ? 'var(--red)' : undefined }}>{frShort(x.d)}</b><span class="small ellipsis">{x.l}</span></div>)
+            : <span class="small muted">Aucune échéance enregistrée.</span>}
+          {st.overdue > 0 && <div style={{ marginTop: '6px' }}><Badge tone="red" icon="⏰">{st.overdue} tâche(s) en retard</Badge></div>}
+        </Box>
+      </div>
       <div class="col gap4">
-        <Card>
-          <div class="row wrap">{p.role && <Badge tone="blue">{p.role}</Badge>}{p.aircraftType && <Badge tone="grey">{p.aircraftType}</Badge>}{p.employeeNumber && <Badge tone="grey">Matricule {p.employeeNumber}</Badge>}{p.tags.map((x) => <Badge tone="violet">{x}</Badge>)}</div>
-          {p.contact && <p class="small" style={{ marginTop: '8px' }}>{p.contact}</p>}
-          {p.notes && <p class="small muted" style={{ marginTop: '8px', whiteSpace: 'pre-wrap' }}>{p.notes}</p>}
-          <form class="row" style={{ marginTop: '12px' }} onSubmit={(e) => { e.preventDefault(); rename() }}><div class="grow"><TextInput value={fix} onInput={setFix} placeholder="Nom mal reconnu ? Saisir la bonne orthographe…" /></div><Btn type="submit" disabled={!fix.trim()}>Corriger</Btn></form>
+        {cases.length > 0 && <Card title={`Dossiers (${cases.length})`} icon="folder"><div class="list">{cases.map((c) => <Row icon="folder" color={category(c.category)?.color} title={c.title} subtitle={<CaseStatusBadge s={c.status} />} onClick={() => navigate(`/dossiers/${c.id}`)} />)}</div></Card>}
+        {openTasks.length > 0 && <Card title={`Tâches ouvertes (${openTasks.length})`} icon="checkbox"><div class="list">{openTasks.map((x) => <Row icon="checkbox" title={x.title} subtitle={<><PriorityBadge p={x.priority} />{x.dueDate && <span>{frShort(x.dueDate)}</span>}</>} onClick={() => openSheet({ type: 'task', id: x.id })} />)}</div></Card>}
+        {follow.length > 0 && <Card title={`Relances (${follow.length})`} icon="reply"><div class="list">{follow.map((f) => <Row icon="reply" title={f.subject} subtitle={f.status === 'WAITING' ? 'En attente de réponse' : f.status} onClick={() => navigate('/relances')} />)}</div></Card>}
+        {(notes.length > 0 || memos.length > 0) && <Card title="Notes et mémos" icon="note"><div class="list">{notes.map((n) => <Row icon="note" title={n.title || 'Note'} onClick={() => navigate(`/notes/${n.id}`)} />)}{memos.map((x) => <Row icon="mic" title={x.title} onClick={() => navigate(`/memos/${x.id}`)} />)}</div></Card>}
+        <Card title="Informations" icon="info">
+          {p.contact && <p class="small">{p.contact}</p>}
+          {p.notes && <p class="small muted" style={{ whiteSpace: 'pre-wrap' }}>{p.notes}</p>}
+          <div class="row wrap">{p.tags.map((x) => <Badge tone="violet">{x}</Badge>)}</div>
+          <form class="row" style={{ marginTop: '10px' }} onSubmit={(e) => { e.preventDefault(); rename() }}><div class="grow"><TextInput value={fix} onInput={setFix} placeholder="Nom mal reconnu ? Saisir la bonne orthographe…" /></div><Btn type="submit" disabled={!fix.trim()}>Corriger</Btn></form>
         </Card>
-        <Section title="Dossiers" icon="folder" n={cases.length}>{cases.map((c) => <Row icon="folder" color={category(c.category)?.color} title={c.title} subtitle={<CaseStatusBadge s={c.status} />} onClick={() => navigate(`/dossiers/${c.id}`)} />)}</Section>
-        <Section title="Tâches" icon="checkbox" n={tasks.length}>{tasks.map((t) => <Row icon="checkbox" title={t.title} subtitle={<PriorityBadge p={t.priority} />} onClick={() => openSheet({ type: 'task', id: t.id })} />)}</Section>
-        <Section title="Suivis de formation" icon="route" n={tracks.length}>{tracks.map((t) => <Row icon="route" title={TRACK_TITLE[t.type][0]} subtitle={`${t.steps.filter((s) => s.status === 'DONE').length}/${t.total}`} onClick={() => navigate(`/suivi/${t.type.toLowerCase()}/${t.id}`)} />)}</Section>
-        <Section title="Line Checks" icon="seal" n={lcs.length}>{lcs.map((l) => <Row icon="seal" title={l.name} subtitle={<Badge tone={LINE_CHECK_STATUS[l.status].tone}>{LINE_CHECK_STATUS[l.status].label}</Badge>} onClick={() => navigate(`/line-checks?q=${encodeURIComponent(l.name)}`)} />)}</Section>
-        <Section title="Séances simulateur" icon="gauge" n={sims.length}>{sims.map((s) => <Row icon="gauge" title={s.code} subtitle={frShort(s.date)} onClick={() => navigate(`/simulateur?d=${s.date}`)} />)}</Section>
-        <Section title="Demandes" icon="reply" n={follow.length}>{follow.map((f) => <Row icon="reply" title={f.subject} onClick={() => navigate('/relances')} />)}</Section>
-        <Section title="Notes" icon="note" n={notes.length}>{notes.map((n) => <Row icon="note" title={n.title || 'Note'} onClick={() => navigate(`/notes/${n.id}`)} />)}</Section>
-        <Section title="Mémos" icon="mic" n={memos.length}>{memos.map((m) => <Row icon="mic" title={m.title} onClick={() => navigate(`/memos/${m.id}`)} />)}</Section>
-        {!cases.length && !tasks.length && !tracks.length && !lcs.length && !notes.length && !memos.length && <Card><Empty icon="person" title="Aucune information enregistrée pour cette personne" /></Card>}
+        <p class="xs muted">État calculé à partir des informations enregistrées dans l'application (Line Checks, planning simulateur, suivis, dossiers). Il ne constitue pas une attestation de qualification ou d'aptitude.</p>
       </div>
     </div>
   )

@@ -52,3 +52,14 @@ describe('Lecture Excel et CSV', () => {
     expect(parseSimPlanningRows([['Lundi 14.12.26', 'INSTR A'], ['', 'SKT']], '2026-12-14')[0].day).toBe('2026-12-14')
   })
 })
+
+import { parseRosterRows, splitFullName } from './rules'
+describe("Effectif des pilotes", () => {
+  it('colonnes reconnues, nom complet séparé, fonction CDB/OPL et TRI', () => {
+    const r = parseRosterRows([['Matricule', 'Nom et prénom', 'Fonction', 'Base'], ['1001', 'ALPHA Karim', 'CDB TRI', 'ALG'], ['1002', 'BRAVO Lina', 'FO', 'ORN'], ['', '', '', '']])
+    expect(r).toHaveLength(2)
+    expect(r[0]).toMatchObject({ lastName: 'ALPHA', firstName: 'Karim', employeeNumber: '1001', rank: 'CDB', role: 'TRI', base: 'ALG' })
+    expect(r[1]).toMatchObject({ lastName: 'BRAVO', firstName: 'Lina', rank: 'OPL' })
+    expect(splitFullName('Ben Ali CHARLIE')).toEqual({ lastName: 'CHARLIE', firstName: 'Ben Ali' })
+  })
+})
