@@ -615,3 +615,8 @@ body::before { z-index: 1; }
 .ph .recorder .rec-time { font-size: 2rem; }
 .ph .recorder .btn { border-radius: 50%; width: 56px; height: 56px; padding: 0; font-size: 0; border-color: rgba(59,130,246,.4); background: #13213A; }
 .ph .recorder .btn svg { width: 24px; height: 24px; }
+/* Zone de la barre d'état iPad/iPhone (heure, batterie) : floutée et non cliquable en mode « écran d'accueil ».
+   Le contenu commence en dessous. */
+.ck { padding-top: calc(max(env(safe-area-inset-top, 0px), 24px) + 22px); }
+.ck-content .page { padding-top: 4px !important; }
+.ck-main { padding-top: 0; }
