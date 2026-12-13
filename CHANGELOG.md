@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [1.3.0] — 2026-12-13 — Écran « Cockpit » reproduisant le modèle de l'utilisateur
+- iPad / PC : nouvel écran principal reprenant le modèle fourni : menu à 9 entrées (Accueil, Formation, Équipages, Planification, Suivi & Évaluations, Dossiers, Cours au sol, Rapports, Paramètres), en-tête épaulette, 4 tuiles, Activité formation, Échéances 30 j, Météo & Ops, Infos Ops, cockpit, Suivi des équipages, Planning simulateur, Activité 7 jours, Prochaine activité, Alertes & Actions — sur un seul écran.
+- Pages de regroupement Formation, Planification, Suivi & Évaluations donnant accès à tous les modules.
+- Météo & Ops : aérodrome réglable, ouverture de la météo officielle à la demande ; Infos Ops saisies par l'utilisateur (aucune information inventée).
+
 ## [1.2.0] — 2026-12-13 — 6 skins photo plein écran + import Excel
 - 6 skins, un par maquette : Neon Aviation, Titanium Blue, Holographic HUD, Obsidian Gold (nuit), Glass Day, Champagne (jour). Chaque skin a sa photo en fond d'écran, ses couleurs et son mode ; les cartes et boutons sont superposés.
 - Import de fichiers : plus aucun filtre de type (sur iPad, tous les fichiers de l'app Fichiers sont sélectionnables, y compris les sauvegardes .sectorone).

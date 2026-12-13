@@ -69,7 +69,13 @@ const P: Record<string, string> = {
   wand: 'M15 4V2M15 10V8M11 6h2M17 6h2M3 21L14 10M18.5 11.5l1 1',
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   dots: 'M5 12h.01M12 12h.01M19 12h.01',
-  wave: 'M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4M21 12h0'
+  wave: 'M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4M21 12h0',
+  layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5',
+  calendarDots: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 2v4M16 2v4M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01',
+  calendarCheck: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 2v4M16 2v4M8.5 15l2.5 2.5 4.5-5',
+  headset: 'M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 21a7 7 0 0 1 14 0M7 9H5.5a1.5 1.5 0 0 0 0 3H7M17 9h1.5a1.5 1.5 0 0 1 0 3H17',
+  cloudSun: 'M8 3v1.5M3.5 7.5H5M4.8 4.3l1 1M12.3 4.3l-1 1M6 9.5a3 3 0 0 1 5.6-1.5M7 20h10a4 4 0 0 0 .6-7.95A5 5 0 0 0 8 12.5 3.75 3.75 0 0 0 7 20zM9 22l.5-1M12 22l.5-1',
+  statsUp: 'M4 20V12M9 20V8M14 20v-5M19 20V5M3 20h18'
 }
 
 export type IconName = keyof typeof P

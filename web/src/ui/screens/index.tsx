@@ -6,6 +6,7 @@ import { CaseList, CaseDetail, Tasks, NotesList, NoteEditor, Agenda, Reminders, 
 import { Simulator, LineChecks, Tracks, TrackDetail, Courses, People, PersonDetail, Projects } from './Business'
 import { Reports, Documentation } from './Reports'
 import { Settings } from './Settings'
+import { Hub } from './Cockpit'
 import { Empty, Btn } from '../kit'
 import { navigate } from '../router'
 import type { TrackType } from '../../store/types'
@@ -23,6 +24,9 @@ export function Screen({ route }: { route: Route }) {
   switch (a) {
     case undefined: return <Dashboard wide={wide} />
     case 'modules': return <ModuleGrid />
+    case 'formation': return <Hub kind="formation" />
+    case 'planification': return <Hub kind="planification" />
+    case 'suivi-evaluations': return <Hub kind="suivi" />
     case 'enregistrer': return <RecordScreen route={route} />
     case 'boite': return <MemoList inbox />
     case 'memos': return b ? <MemoDetail key={b} id={b} route={route} /> : <MemoList inbox={false} />

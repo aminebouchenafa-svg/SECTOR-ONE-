@@ -21,7 +21,9 @@ export const DEFAULT_SETTINGS: Settings = {
   lastBackupAt: null,
   groundChecklistTemplate: ["Confirmer l'instructeur", 'Confirmer la salle', 'Vérifier les supports', 'Valider les participants', 'Envoyer les informations', 'Récupérer les documents'],
   onboarded: false,
-  designVersion: 3
+  designVersion: 4,
+  opsAirport: 'DAAT',
+  opsNotes: []
 }
 
 // Dictionnaire métier initial (§29). Termes conservés tels quels, sans définition inventée.
@@ -62,6 +64,8 @@ export function upgrade(d: Partial<AppData>): AppData {
     if (out.settings.appearance === 'light') out.settings.skin = out.settings.skin === 'obsidian' ? 'champagne' : 'glass'
     out.settings.designVersion = 3
   }
+  // Design v4 : modèle « Cockpit » fourni par l'utilisateur (nuit bleue).
+  if (out.settings.designVersion < 4) { out.settings.skin = 'neon'; out.settings.designVersion = 4 }
   for (const k of Object.keys(base) as (keyof AppData)[]) {
     if (Array.isArray(base[k]) && !Array.isArray(out[k])) (out as unknown as Record<string, unknown>)[k] = []
   }

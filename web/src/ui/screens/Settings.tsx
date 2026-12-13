@@ -15,7 +15,7 @@ import { uid } from '../../core/text'
 import type { Skin } from '../../store/types'
 import { SKIN_DEFS } from '../photos'
 
-const TABS: [string, string, string][] = [['profile', 'Profil', 'person'], ['appearance', "Studio d'apparence", 'brush'], ['security', 'Sécurité', 'lock'], ['backup', 'Sauvegarde et synchronisation', 'refresh'],
+const TABS: [string, string, string][] = [['profile', 'Profil', 'person'], ['ops', 'Météo et infos Ops', 'cloudSun'], ['appearance', "Studio d'apparence", 'brush'], ['security', 'Sécurité', 'lock'], ['backup', 'Sauvegarde et synchronisation', 'refresh'],
   ['privacy', 'Confidentialité', 'shield'], ['rules', 'Rappels et règles', 'bell'], ['categories', 'Catégories', 'grid'], ['dictionary', 'Dictionnaire métier', 'doc'],
   ['templates', 'Modèles de checklists', 'checklist'], ['sections', 'Menu et modules', 'menu'], ['data', 'Données et export', 'download'], ['install', 'Installer l’application', 'download'], ['about', 'À propos', 'info']]
 
@@ -36,6 +36,7 @@ export function Settings({ route }: { route: Route }) {
     <div class="page" style={{ maxWidth: '860px' }}>
       <div class="page-head"><div class="row"><Btn icon="back" kind="ghost" title="Paramètres" onClick={() => navigate('/parametres')} /><h1>{title}</h1></div></div>
       {s === 'profile' && <Profile />}
+      {s === 'ops' && <Ops />}
       {s === 'appearance' && <Appearance />}
       {s === 'security' && <Security />}
       {s === 'backup' && <Backup />}
@@ -57,6 +58,20 @@ function BackupReminder() {
   const old = !last || Date.now() - new Date(last).getTime() > 7 * 86_400_000
   if (!old) return null
   return <div style={{ marginBottom: '14px' }}><Notice tone="orange" icon="refresh">{last ? `Dernière sauvegarde : ${fmtDateTime(last)}.` : 'Aucune sauvegarde effectuée.'} Les données vivent dans ce navigateur : exportez une sauvegarde chiffrée régulièrement. <a href="#/parametres?s=backup">Sauvegarder</a></Notice></div>
+}
+
+function Ops() {
+  const s = getData().settings
+  return (
+    <Card>
+      <div class="col gap3">
+        <Field label="Aérodrome de la carte « Météo & Ops » (code OACI)"><TextInput value={s.opsAirport} onInput={(v) => mutate((d) => { d.settings.opsAirport = v.toUpperCase().slice(0, 4) })} /></Field>
+        <p class="xs muted">Touchez la carte pour ouvrir la météo officielle (METAR) de cet aérodrome dans le navigateur. Seul le code de l'aérodrome est transmis au site météo, et seulement quand vous touchez la carte.</p>
+        <Field label="Mes infos Ops (une par ligne : NOTAM, consignes…)"><TextArea value={(s.opsNotes ?? []).join('\n')} onInput={(v) => mutate((d) => { d.settings.opsNotes = v.split('\n').map((x) => x.trim()).filter(Boolean) })} rows={5} /></Field>
+        <p class="xs muted">Ces lignes sont saisies par vous et s'affichent dans la carte « Infos Ops ». L'application n'invente aucune information opérationnelle.</p>
+      </div>
+    </Card>
+  )
 }
 
 function Profile() {

@@ -31,6 +31,8 @@ export interface Settings {
   groundChecklistTemplate: string[]
   onboarded: boolean
   designVersion: number
+  opsAirport: string
+  opsNotes: string[]
 }
 
 export interface TrainingCase extends Base {

@@ -12,6 +12,7 @@ import { getDraft } from '../services/audio'
 import { memosToProcess, openTasks, waitingFollowUps } from '../services/insights'
 import { ContextPanel } from './screens/Dashboard'
 import { Screen } from './screens'
+import { CockpitShell } from './screens/Cockpit'
 import { sideFor, skinDef } from './photos'
 
 // --- Thème : appliqué sur <html>, mémorisé hors coffre (aucune donnée métier) ----------------
@@ -102,7 +103,7 @@ function Unlocked({ onLock }: { onLock: () => void }) {
 
   return (
     <>
-      {wide ? <CommandCenter route={route} onLock={onLock} /> : <PhoneShell route={route} onLock={onLock} />}
+      {wide ? <CockpitShell route={route} onLock={onLock}><Screen route={route} /></CockpitShell> : <PhoneShell route={route} onLock={onLock} />}
       <SheetHost />
     </>
   )
