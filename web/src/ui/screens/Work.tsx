@@ -204,7 +204,7 @@ export function TaskRows({ tasks, selectable, selected, onSelect }: { tasks: Tas
 export function Tasks({ route }: { route: Route }) {
   useStore()
   const t = today()
-  const phone = innerWidth < 900
+  const phone = innerWidth < 700
   const [view, setView] = useState<TaskView>(route.query.get('v') ?? (phone ? 'st:TODO' : 'today'))
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [quick, setQuick] = useState('')
@@ -272,7 +272,7 @@ function ReorderableTasks({ tasks, sel, setSel }: { tasks: Task[]; sel: Set<stri
           mutate((d) => { ids.forEach((id, i) => { const tk = d.tasks.find((y) => y.id === id); if (tk) tk.order = i }) })
           setDrag(null)
         }}>
-          <TaskRows tasks={[x]} selectable={innerWidth >= 900} selected={sel} onSelect={(id, v) => { const s = new Set(sel); if (v) s.add(id); else s.delete(id); setSel(s) }} />
+          <TaskRows tasks={[x]} selectable={innerWidth >= 700} selected={sel} onSelect={(id, v) => { const s = new Set(sel); if (v) s.add(id); else s.delete(id); setSel(s) }} />
         </div>
       ))}
     </div>

@@ -15,9 +15,9 @@ export function LockScreen({ vaultExists, onDone }: { vaultExists: boolean; onDo
   const [recovery, setRecovery] = useState('')
 
   return (
-    <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: '24px 16px', background: innerWidth < 900 ? `url(${splash}) center / cover no-repeat, #080F19` : undefined }}>
-      <div class="card" style={{ width: '100%', maxWidth: '460px', padding: '28px', marginTop: innerWidth < 900 ? '42vh' : undefined, background: innerWidth < 900 ? 'rgba(8,15,25,.82)' : undefined }}>
-        <div class="col" style={{ alignItems: 'center', gap: '10px', marginBottom: '20px', textAlign: 'center', display: innerWidth < 900 ? 'none' : undefined }}>
+    <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: '24px 16px', background: innerWidth < 700 ? `url(${splash}) center / cover no-repeat, #080F19` : undefined }}>
+      <div class="card" style={{ width: '100%', maxWidth: '460px', padding: '28px', marginTop: innerWidth < 700 ? '42vh' : undefined, background: innerWidth < 700 ? 'rgba(8,15,25,.82)' : undefined }}>
+        <div class="col" style={{ alignItems: 'center', gap: '10px', marginBottom: '20px', textAlign: 'center', display: innerWidth < 700 ? 'none' : undefined }}>
           <img src={LOGO} alt="SECTOR ONE" width={84} height={84} style={{ borderRadius: '20px' }} />
           <h1 style={{ letterSpacing: '.08em' }}>SECTOR ONE</h1>
           <span class="muted small">Intelligent Training Management</span>

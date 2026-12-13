@@ -679,3 +679,18 @@ tr.colored td:first-child { box-shadow: inset 5px 0 0 var(--k); }
 .seg button:nth-child(4) { --c: #A970FF; } .seg button:nth-child(5) { --c: #F472B6; } .seg button:nth-child(6) { --c: #FACC15; }
 .seg button:nth-child(7) { --c: #22D3EE; } .seg button:nth-child(8) { --c: #2DD4BF; }
 .name-link { white-space: nowrap; }
+/* Accueil iPhone : tuile « Priorités » à hauteur fixe (évite qu'elle occupe tout l'écran sur certains Safari). */
+.ph-prio { height: auto !important; min-height: 0; max-height: 120px; overflow: hidden; align-content: center; }
+.ph .page { padding-top: calc(max(var(--safe-t), 24px) + 14px); max-width: 640px; margin: 0 auto; }
+/* iPad en fenêtre étroite (Split View, Stage Manager, portrait) : Command Center sur deux colonnes. */
+@media (max-width: 1000px) {
+  .ck { grid-template-columns: 200px minmax(0, 1fr) !important; height: auto; min-height: 100dvh; overflow: visible; }
+  .ck-main { grid-template-rows: none !important; height: auto; }
+  .ck-main::before { width: 55%; opacity: .55; }
+  .ck-head { width: 100% !important; }
+  .ck-kpis { grid-template-columns: 1fr 1fr; }
+  .ck-r1, .ck-r2, .ck-r3 { grid-template-columns: 1fr 1fr !important; }
+  .ck-r1 > *, .ck-r2 > *, .ck-r3 > * { min-height: 210px; }
+  .ck-photo { min-height: 180px; }
+  .ck-item { font-size: .95rem; }
+}

@@ -46,11 +46,11 @@ export function PhoneHome() {
         <button class="btn ghost icon" onClick={() => navigate('/recherche')} aria-label="Rechercher"><Icon name="search" /></button>
         <button class="btn ghost icon" onClick={() => navigate('/briefing')} aria-label="Morning Briefing"><Icon name="bell" /></button>
       </div>
-      <button class="ph-prio" onClick={() => navigate('/briefing')}>
+      <div class="ph-prio" role="button" tabIndex={0} onClick={() => navigate('/briefing')} onKeyDown={(e) => { if (e.key === 'Enter') navigate('/briefing') }}>
         <span class="n">{prios.length}</span>
-        <span><b>Priorités du jour</b><div class="xs" style={{ color: '#CBD5E1' }}>{prios[0]?.title ?? 'Rien d’urgent'}</div></span>
+        <span style={{ minWidth: 0 }}><b>Priorités du jour</b><div class="xs ellipsis" style={{ color: '#CBD5E1' }}>{prios[0]?.title ?? 'Rien d’urgent'}</div></span>
         <Icon name="chevron" />
-      </button>
+      </div>
       <div class="ph-tiles">
         <Tile icon="calendarCheck" l="Tâches" n={st.tasks} go="/taches" c="#22C55E" />
         <Tile icon="folder" l="Dossiers" n={st.cases} go="/dossiers" c="#22D3EE" />

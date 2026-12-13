@@ -38,7 +38,7 @@ function pickTable(onSheets: (sheets: TableSheet[]) => void) {
 
 export function Simulator({ route }: { route: Route }) {
   useStore()
-  const phone = innerWidth < 900
+  const phone = innerWidth < 700
   const [view, setView] = useState<'planning' | 'table' | 'swaps' | 'qt' | 'cards'>((route.query.get('v') as 'swaps') ?? (phone ? 'cards' : 'planning'))
   const [from, setFrom] = useState<ISODay>(route.query.get('d') ?? addDays(today(), -((new Date().getDay() + 6) % 7)))
   const [edit, setEdit] = useState<SimSession | 'new' | null>(null)

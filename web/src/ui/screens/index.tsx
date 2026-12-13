@@ -13,8 +13,8 @@ import { navigate } from '../router'
 import type { TrackType } from '../../store/types'
 
 function useWide() {
-  const [w, set] = useState(() => innerWidth >= 900)
-  useEffect(() => { const on = () => set(innerWidth >= 900); addEventListener('resize', on); return () => removeEventListener('resize', on) }, [])
+  const [w, set] = useState(() => innerWidth >= 700)
+  useEffect(() => { const on = () => set(innerWidth >= 700); addEventListener('resize', on); return () => removeEventListener('resize', on) }, [])
   return w
 }
 

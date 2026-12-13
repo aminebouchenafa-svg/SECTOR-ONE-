@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 1.7.1 — iPad en fenêtre étroite
+- L'iPad garde toujours le Command Center, même en Split View ou en fenêtre réduite (la mise en page iPhone est réservée aux écrans de moins de 700 points).
+- Command Center sur deux colonnes quand la fenêtre est étroite ; tuile « Priorités » de l'iPhone à hauteur fixe.
+
 ## 1.7.0 — Lisibilité, code couleur, planning simulateur mensuel
 - Import PDF Line Checks : les noms des pilotes sont désormais lus (colonne « Nom et prénom » reconnue ; colonnes détectées même si les titres sont centrés ou sur deux lignes).
 - Police agrandie, pages intérieures plus claires et plus contrastées ; police système partout.
