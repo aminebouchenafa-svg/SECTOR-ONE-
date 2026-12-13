@@ -202,7 +202,8 @@ export function TaskRows({ tasks, selectable, selected, onSelect }: { tasks: Tas
 export function Tasks({ route }: { route: Route }) {
   useStore()
   const t = today()
-  const [view, setView] = useState<TaskView>(route.query.get('v') ?? 'today')
+  const phone = innerWidth < 900
+  const [view, setView] = useState<TaskView>(route.query.get('v') ?? (phone ? 'st:TODO' : 'today'))
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [quick, setQuick] = useState('')
   useEffect(() => { const v = route.query.get('v'); if (v) setView(v) }, [route.query.toString()])
@@ -216,7 +217,7 @@ export function Tasks({ route }: { route: Route }) {
     ['month', 'Ce mois-ci', open.filter((x) => x.dueDate && x.dueDate.slice(0, 7) === t.slice(0, 7))],
     ['overdue', 'En retard', open.filter((x) => x.dueDate && x.dueDate < t)], ['nodate', 'Sans échéance', open.filter((x) => !x.dueDate)],
     ['waiting', 'En attente', open.filter((x) => x.status === 'WAITING')], ['done', 'Terminées', all.filter((x) => x.status === 'DONE')],
-    ['all', 'Toutes', open], ...lists.map((l) => [`list:${l}`, `📋 ${l}`, all.filter((x) => x.listName === l && isOpenTask(x.status))] as [TaskView, string, Task[]])
+    ['all', 'Toutes', open], ['st:TODO', 'À faire', open.filter((x) => x.status === 'TODO' || x.status === 'WAITING')], ['st:IN_PROGRESS', 'En cours', open.filter((x) => x.status === 'IN_PROGRESS')], ...lists.map((l) => [`list:${l}`, `📋 ${l}`, all.filter((x) => x.listName === l && isOpenTask(x.status))] as [TaskView, string, Task[]])
   ]
   const current = views.find((v) => v[0] === view)
   const shown = (current?.[2] ?? []).sort((a, b) => a.order - b.order || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
@@ -224,10 +225,17 @@ export function Tasks({ route }: { route: Route }) {
   return (
     <div class="page">
       <div class="page-head"><h1>Tâches</h1><Btn kind="primary" icon="plus" onClick={() => openSheet({ type: 'task', preset: view.startsWith('list:') ? { listName: view.slice(5) } : view === 'today' ? { dueDate: t } : {} })}>Nouvelle tâche</Btn></div>
+      {phone && (
+        <div class="seg" style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr 1fr', marginBottom: '10px' }}>
+          {(['st:TODO', 'st:IN_PROGRESS', 'done'] as const).map((k) => { const v = views.find((x) => x[0] === k)!; return <button class={view === k ? 'on' : ''} onClick={() => setView(k)}>{v[1].replace('Terminées', 'Terminées')}{k !== 'done' ? ` (${v[2].length})` : ''}</button> })}
+        </div>
+      )}
+      <details style={phone ? { marginBottom: '10px' } : { display: 'contents' }} open={!phone}><summary class="small muted" style={phone ? undefined : { display: 'none' }}>Autres vues (aujourd'hui, retard, Kanban…)</summary>
       <div class="row wrap" style={{ marginBottom: '12px', gap: '6px' }}>
-        {views.map(([v, l, items]) => <button class={`chip ${view === v ? 'on' : ''}`} style={{ '--c': 'var(--accent)' } as JSX.CSSProperties} onClick={() => setView(v)}>{l} <strong>{items.length}</strong></button>)}
+        {views.filter(([v]) => !String(v).startsWith('st:')).map(([v, l, items]) => <button class={`chip ${view === v ? 'on' : ''}`} style={{ '--c': 'var(--accent)' } as JSX.CSSProperties} onClick={() => setView(v)}>{l} <strong>{items.length}</strong></button>)}
         <button class={`chip ${view === 'kanban' ? 'on' : ''}`} style={{ '--c': 'var(--accent)' } as JSX.CSSProperties} onClick={() => setView('kanban')}><Icon name="kanban" size={14} /> Kanban</button>
       </div>
+      </details>
       {view === 'kanban' ? <Kanban tasks={open.concat(all.filter((x) => x.status === 'DONE').slice(0, 20))} /> : (
         <Card>
           <form class="row no-print" style={{ marginBottom: '8px' }} onSubmit={(e) => { e.preventDefault(); if (!quick.trim()) return; create('tasks', { title: quick.trim(), description: '', caseId: null, category: null, priority: 'NORMAL', status: 'TODO', startDate: null, dueDate: view === 'today' ? t : view === 'tomorrow' ? addDays(t, 1) : null, dueTime: null, completedAt: null, recurrence: 'NONE', subtasks: [], person: null, origin: 'EXPLICIT', listName: view.startsWith('list:') ? view.slice(5) : null, order: Date.now(), archived: false }); setQuick('') }}>
@@ -262,7 +270,7 @@ function ReorderableTasks({ tasks, sel, setSel }: { tasks: Task[]; sel: Set<stri
           mutate((d) => { ids.forEach((id, i) => { const tk = d.tasks.find((y) => y.id === id); if (tk) tk.order = i }) })
           setDrag(null)
         }}>
-          <TaskRows tasks={[x]} selectable selected={sel} onSelect={(id, v) => { const s = new Set(sel); if (v) s.add(id); else s.delete(id); setSel(s) }} />
+          <TaskRows tasks={[x]} selectable={innerWidth >= 900} selected={sel} onSelect={(id, v) => { const s = new Set(sel); if (v) s.add(id); else s.delete(id); setSel(s) }} />
         </div>
       ))}
     </div>

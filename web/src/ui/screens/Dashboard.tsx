@@ -270,7 +270,7 @@ export function ModuleGrid() {
   const hidden = new Set(getData().settings.hiddenSections)
   return (
     <div class="page">
-      <h1 style={{ marginBottom: '14px' }}>Tous les modules</h1>
+      <div class="row between" style={{ marginBottom: '14px' }}><h1>Tous les modules</h1><Btn icon="lock" onClick={() => dispatchEvent(new Event('so-lock'))}>Verrouiller</Btn></div>
       <div class="grid tight">
         {SECTIONS.filter((s) => !hidden.has(s.id)).map((s) => (
           <button class="card clickable col" style={{ alignItems: 'flex-start', textAlign: 'left' }} onClick={() => navigate(s.route)}>
@@ -301,12 +301,20 @@ export function Briefing() {
   return (
     <div class="page" style={{ maxWidth: '900px' }}>
       <div class="page-head"><h1>Morning Briefing</h1><div class="seg">{(['day', 'week', 'month'] as const).map((m) => <button class={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{m === 'day' ? 'Quotidien' : m === 'week' ? 'Hebdomadaire' : 'Mensuel'}</button>)}</div></div>
-      <div class="hero">
-        <img src={LOGO} width={48} height={48} style={{ borderRadius: '12px', marginBottom: '10px' }} alt="" />
-        <h2 style={{ marginBottom: '8px' }}>{title}</h2>
-        <p class="muted" style={{ textTransform: 'capitalize' }}>{frLong(t)}</p>
-        <p style={{ marginTop: '12px' }}>{lines.length ? 'Voici vos priorités :' : "Aucune priorité particulière n'est enregistrée."}</p>
-        <ul style={{ margin: '8px 0 0', paddingLeft: '20px' }}>{lines.map((l) => <li><a href={`#${l.route}`}>{l.text}</a></li>)}</ul>
+      <div class="col" style={{ alignItems: 'center', textAlign: 'center', gap: '4px', margin: '6px 0 16px' }}>
+        <span style={{ color: '#FFC857', filter: 'drop-shadow(0 0 10px #FF8A00)' }}><Icon name="sun" size={46} /></span>
+        <h2 style={{ fontSize: '1.5rem' }}>Morning Briefing</h2>
+        <span class="small muted" style={{ textTransform: 'capitalize' }}>{frLong(t)}</span>
+        <span class="small">{title}</span>
+      </div>
+      <div class="ph-brief">
+        <strong style={{ display: 'block', marginBottom: '6px' }}>Vos priorités aujourd'hui</strong>
+        {lines.length ? lines.map((l) => (
+          <button onClick={() => navigate(l.route)}>
+            <span style={{ color: l.tone === 'red' || l.tone === 'orange' ? '#FF8A00' : '#FFC857' }}><Icon name={/simulateur/i.test(l.text) ? 'plane' : /line check/i.test(l.text) ? 'shield' : /qualification|cours/i.test(l.text) ? 'cap' : /relance|demande/i.test(l.text) ? 'bell' : /mémo/i.test(l.text) ? 'mic' : /bloqu/i.test(l.text) ? 'alert' : 'checkbox'} size={22} /></span>
+            <span><b>{l.count}</b>{l.text.replace(/^\d+\s*/, '')}</span>
+          </button>
+        )) : <p class="small" style={{ padding: '8px 0' }}>Aucune priorité particulière n'est enregistrée.</p>}
       </div>
       <div class="section"><h2><Icon name="calendar" size={18} />{mode === 'day' ? "Aujourd'hui et demain" : mode === 'week' ? '7 prochains jours' : '30 prochains jours'}</h2>
         <Card>{up.length ? <div class="list">{up.map((x) => <Row title={x.title} subtitle={`${fmtDayNice(x.day)}${x.time ? ' · ' + x.time : ''}`} onClick={() => navigate(x.route)} />)}</div> : <Empty icon="calendar" title="Rien de prévu" />}</Card>

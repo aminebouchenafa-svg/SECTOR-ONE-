@@ -10,6 +10,7 @@ import { PRIORITY, type Priority } from '../../core/model'
 import { downloadBlob } from '../../store/backup'
 import { openSheet } from '../sheets'
 import { uid, fold } from '../../core/text'
+import cockpitImg from '../../assets/ck/cockpit.jpg'
 import { readTableFile, type Sheet as TableSheet } from '../../core/xlsx'
 import type { CourseStatus, GroundCourse, LineCheck, Project, ProjectStatus, SimSession, SimStatus, SimSwap, Track, TrackType } from '../../store/types'
 
@@ -36,7 +37,8 @@ function pickTable(onSheets: (sheets: TableSheet[]) => void) {
 
 export function Simulator({ route }: { route: Route }) {
   useStore()
-  const [view, setView] = useState<'planning' | 'table' | 'swaps' | 'qt'>((route.query.get('v') as 'swaps') ?? 'planning')
+  const phone = innerWidth < 900
+  const [view, setView] = useState<'planning' | 'table' | 'swaps' | 'qt' | 'cards'>((route.query.get('v') as 'swaps') ?? (phone ? 'cards' : 'planning'))
   const [from, setFrom] = useState<ISODay>(route.query.get('d') ?? addDays(today(), -((new Date().getDay() + 6) % 7)))
   const [edit, setEdit] = useState<SimSession | 'new' | null>(null)
   const [swap, setSwap] = useState<SimSwap | 'new' | null>(null)
@@ -44,7 +46,16 @@ export function Simulator({ route }: { route: Route }) {
   const sessions = list('simSessions')
   return (
     <div class="page">
-      <div class="page-head">
+      {phone && <div class="ph-hero-img" style={{ backgroundImage: `url(${cockpitImg})` }} aria-hidden="true" />}
+      {phone && (
+        <>
+          <div class="row between" style={{ margin: '-8px 0 12px', position: 'relative' }}><h1>Simulateur</h1><button class="btn ghost icon" aria-label="Nouvelle séance" onClick={() => setEdit('new')}><Icon name="plus" /></button></div>
+          <div class="seg" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', marginBottom: '14px' }}>
+            {([['cards', 'Séances'], ['swaps', 'Permutations'], ['qt', 'Suivi']] as const).map(([k, l]) => <button class={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>)}
+          </div>
+        </>
+      )}
+      <div class="page-head" style={phone ? { display: 'none' } : undefined}>
         <h1>Simulateur</h1>
         <div class="row wrap">
           <Seg value={view} options={[['planning', 'Planning'], ['table', 'Tableau'], ['swaps', 'Permutations'], ['qt', 'Suivi QT']]} onChange={setView} />
@@ -52,6 +63,7 @@ export function Simulator({ route }: { route: Route }) {
           <Btn kind="primary" icon="plus" onClick={() => setEdit('new')}>Séance</Btn>
         </div>
       </div>
+      {view === 'cards' && <SimCards sessions={sessions} onEdit={setEdit} onSwap={setSwap} />}
       {view === 'planning' && <SimPlanning from={from} setFrom={setFrom} sessions={sessions} onEdit={setEdit} />}
       {view === 'table' && <SimTable sessions={sessions} onEdit={setEdit} />}
       {view === 'swaps' && <Swaps onEdit={setSwap} />}
@@ -62,6 +74,33 @@ export function Simulator({ route }: { route: Route }) {
     </div>
   )
 }
+
+function SimCards({ sessions, onEdit, onSwap }: { sessions: SimSession[]; onEdit: (s: SimSession) => void; onSwap: (s: SimSwap) => void }) {
+  const t = today()
+  const swaps = list('simSwaps').filter((x) => ['REQUESTED', 'PENDING', 'CONFIRMED'].includes(x.status))
+  const up = sessions.filter((x) => x.date >= t).sort((a, b) => a.date.localeCompare(b.date) || (a.start ?? '').localeCompare(b.start ?? ''))
+  const pill = (st: SimStatus): [string, string] => st === 'DONE' || st === 'SWAP_CONFIRMED' ? ['Confirmée', '#22C55E'] : st === 'SCHEDULED' ? ['Programmée', '#3B82F6'] : st === 'CANCELLED' ? ['Annulée', '#64748B'] : ['En attente', '#FF8A00']
+  const label = (id: string | null) => { const x = id ? byId('simSessions', id) : null; return x ? `${shortD(x.date)}` : '?' }
+  if (!swaps.length && !up.length) return <div class="card"><Empty icon="plane" title="Aucune séance à venir">Ajoutez une séance avec + ou importez votre planning.</Empty></div>
+  return (
+    <div>
+      {swaps.map((x) => (
+        <button class="ph-sim" style={{ '--c': '#FF8A00' } as JSX.CSSProperties} onClick={() => onSwap(x)}>
+          <span class="bar" /><span style={{ minWidth: 0 }}><b class="ellipsis" style={{ display: 'block' }}>Permutation – {x.people.join(' / ') || 'sans nom'}</b><span class="xs" style={{ color: '#94A3B8' }}>{label(x.sessionAId)}{x.sessionBId ? ` ↔ ${label(x.sessionBId)}` : x.proposedDate ? ` → ${shortD(x.proposedDate)}` : ''}</span></span>
+          <span class="ph-pill" style={{ background: '#FF8A00' }}>En attente</span>
+        </button>
+      ))}
+      {up.map((x) => { const [l, c] = pill(x.status); return (
+        <button class="ph-sim" style={{ '--c': c } as JSX.CSSProperties} onClick={() => onEdit(x)}>
+          <span class="bar" /><span style={{ minWidth: 0 }}><b class="ellipsis" style={{ display: 'block' }}>Séance – {x.participants.join(' / ') || x.code}</b><span class="xs" style={{ color: '#94A3B8' }}>{shortD(x.date)}{x.start ? ` – ${x.start}` : ''} · {x.code}</span></span>
+          <span class="ph-pill" style={{ background: c }}>{l}</span>
+        </button>
+      ) })}
+    </div>
+  )
+}
+
+const shortD = (d: string) => { const m = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']; return `${+d.slice(8)} ${m[+d.slice(5, 7) - 1]}` }
 
 function SimPlanning({ from, setFrom, sessions, onEdit }: { from: ISODay; setFrom: (d: ISODay) => void; sessions: SimSession[]; onEdit: (s: SimSession) => void }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(from, i))
@@ -451,6 +490,23 @@ export function TrackDetail({ id }: { id: string }) {
     <div class="page" style={{ maxWidth: '1000px' }}>
       <div class="page-head"><div class="row"><Btn icon="back" kind="ghost" title="Retour" onClick={() => history.back()} /><h1>{t.person || 'Nouveau suivi'}</h1><DemoBadge on={t.isDemo} /></div><span class="small muted"><Icon name={icon} size={16} /> {title}</span></div>
       <div class="col gap4">
+        <div class="card">
+          <div class="row" style={{ gap: '14px' }}>
+            <span style={{ width: '56px', height: '56px', borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: '1.2rem', color: '#fff', background: 'radial-gradient(circle at 30% 30%, #2B4A7A, #0D1A2E)', boxShadow: '0 0 0 2px #22D3EE, 0 0 14px rgba(34,211,238,.5)', flex: 'none' }} aria-hidden="true">{(t.person.split(' ').pop() ?? '?').slice(0, 2).toUpperCase()}</span>
+            <div class="grow"><b style={{ fontSize: '1.2rem' }}>{t.person || 'Pilote'}</b><div class="small muted">Progression</div></div>
+            <b style={{ fontSize: '1.3rem' }}>{done} / {t.total}</b>
+          </div>
+          <div class="ph-segbar" style={{ gridTemplateColumns: `repeat(${t.total}, 1fr)` }} role="progressbar" aria-valuenow={done} aria-valuemax={t.total} aria-label="Progression">{t.steps.map((st) => <i class={st.status === 'DONE' ? 'on' : ''} />)}</div>
+          <div style={{ marginTop: '10px' }}>
+            {t.steps.map((st) => (
+              <div class="row" style={{ padding: '9px 2px', borderBottom: '1px solid rgba(148,163,184,.12)', gap: '12px' }}>
+                <span style={{ width: '24px', height: '24px', borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', border: `2px solid ${st.status === 'DONE' ? '#22C55E' : st.status === 'PLANNED' ? '#3B82F6' : '#64748B'}`, color: st.status === 'DONE' ? '#22C55E' : '#3B82F6', fontSize: '.8rem', fontWeight: 800 }}>{st.status === 'DONE' ? '✓' : ''}</span>
+                <b style={{ width: '52px' }}>{unit === 'vol' ? 'Vol' : 'Étape'} {st.n}</b>
+                <span class="small grow" style={{ color: st.status === 'DONE' ? '#CBD5E1' : st.status === 'PLANNED' ? '#7CC4FF' : '#94A3B8' }}>{st.date ? `${frShort(st.date)} – ` : ''}{STEP_STATUS[st.status][0]}</span>
+              </div>
+            ))}
+          </div>
+        </div>
         <Card>
           <div class="form">
             <Field label="Pilote concerné"><TextInput value={t.person} onInput={(v) => set({ person: v })} /></Field>

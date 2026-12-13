@@ -7,6 +7,7 @@ import { Simulator, LineChecks, Tracks, TrackDetail, Courses, People, PersonDeta
 import { Reports, Documentation } from './Reports'
 import { Settings } from './Settings'
 import { Hub } from './Cockpit'
+import { PhoneHome, PhoneDossiers, PhoneAgenda } from './Phone'
 import { Empty, Btn } from '../kit'
 import { navigate } from '../router'
 import type { TrackType } from '../../store/types'
@@ -22,7 +23,7 @@ export function Screen({ route }: { route: Route }) {
   const [a, b, c] = route.parts
   useEffect(() => { window.scrollTo(0, 0) }, [route.path])
   switch (a) {
-    case undefined: return <Dashboard wide={wide} />
+    case undefined: return wide ? <Dashboard wide={wide} /> : <PhoneHome />
     case 'modules': return <ModuleGrid />
     case 'formation': return <Hub kind="formation" />
     case 'planification': return <Hub kind="planification" />
@@ -31,9 +32,9 @@ export function Screen({ route }: { route: Route }) {
     case 'boite': return <MemoList inbox />
     case 'memos': return b ? <MemoDetail key={b} id={b} route={route} /> : <MemoList inbox={false} />
     case 'notes': return b ? <NoteEditor key={b} id={b} /> : <NotesList />
-    case 'dossiers': return b ? <CaseDetail key={b} id={b} route={route} /> : <CaseList key={route.query.toString()} route={route} />
+    case 'dossiers': return b ? <CaseDetail key={b} id={b} route={route} /> : !wide && !route.query.get('cat') && !route.query.get('s') ? <PhoneDossiers /> : <CaseList key={route.query.toString()} route={route} />
     case 'taches': return <Tasks route={route} />
-    case 'agenda': return <Agenda route={route} />
+    case 'agenda': return wide ? <Agenda route={route} /> : <PhoneAgenda key={route.query.get('d') ?? ''} route={route} full={() => <Agenda route={route} />} />
     case 'rappels': return <Reminders />
     case 'relances': return <FollowUps />
     case 'briefing': return <Briefing />

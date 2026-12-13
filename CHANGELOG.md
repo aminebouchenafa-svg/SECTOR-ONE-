@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [1.4.0] — 2026-12-13 — iPhone selon le modèle « mobile » + épaulette 4 galons
+- Épaulette de commandant de bord redessinée avec 4 galons (dessin vectoriel).
+- iPhone : système du modèle mobile (palette #080F19 / #152338 / #3B82F6 / #22D3EE / #FF8A00 / #FFC857, SF Pro), barre de navigation avec micro central lumineux, écran d'ouverture (logo sur la piste).
+- Écrans iPhone : accueil (Priorités du jour, Tâches, Dossiers, Échéances, Relances, Prochaines activités), nouveau mémo, analyse des sujets (liste à cocher + « Valider et créer les dossiers »), dossiers par catégorie, agenda avec bandeau de la semaine, tâches (À faire / En cours / Terminées), simulateur (Séances / Permutations / Suivi), suivi des vols d'évaluation (progression segmentée), Morning Briefing.
+- L'écran d'analyse est présenté comme « Analyse des sujets — Analyse locale (règles), sans IA » (règle du projet : ne jamais simuler une IA).
+
 ## [1.3.0] — 2026-12-13 — Écran « Cockpit » reproduisant le modèle de l'utilisateur
 - iPad / PC : nouvel écran principal reprenant le modèle fourni : menu à 9 entrées (Accueil, Formation, Équipages, Planification, Suivi & Évaluations, Dossiers, Cours au sol, Rapports, Paramètres), en-tête épaulette, 4 tuiles, Activité formation, Échéances 30 j, Météo & Ops, Infos Ops, cockpit, Suivi des équipages, Planning simulateur, Activité 7 jours, Prochaine activité, Alertes & Actions — sur un seul écran.
 - Pages de regroupement Formation, Planification, Suivi & Évaluations donnant accès à tous les modules.

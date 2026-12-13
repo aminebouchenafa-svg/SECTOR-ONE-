@@ -6,7 +6,7 @@ import { frShort, parseDay } from '../../core/dates'
 import { briefingLines, dashboardStats, last7Days, nextActivity } from '../../services/insights'
 import { today, Empty } from '../kit'
 import logo from '../../assets/ck/logo.jpg'
-import epaulette from '../../assets/ck/epaulette.jpg'
+import { Epaulette } from '../Epaulette'
 import plane from '../../assets/ck/plane.jpg'
 import tower from '../../assets/ck/tower.jpg'
 import cockpit from '../../assets/ck/cockpit.jpg'
@@ -60,7 +60,7 @@ function CockpitHome() {
   return (
     <main class="ck-main">
       <div class="ck-card ck-head">
-        <div class="ck-epa" style={{ backgroundImage: `url(${epaulette})` }} aria-hidden="true" />
+        <div class="ck-epa" style={{ display: 'grid', placeItems: 'center', background: 'radial-gradient(circle at 30% 30%, #1d2638, #06090f)' }}><Epaulette size="88%" /></div>
         <div class="tx"><b>Bonjour {name}</b><span>{d.profile.jobTitle}</span><span>{d.profile.sector.replace('&', '/')}</span></div>
         <div class="ck-icons">
           <button class="mic" onClick={() => navigate('/enregistrer')} aria-label="Nouveau mémo vocal" title="Nouveau mémo vocal"><Icon name="mic" /></button>

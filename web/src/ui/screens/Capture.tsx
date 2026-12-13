@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { Badge, Btn, Card, CategoryChip, CategorySelect, Check, Empty, Field, MemoStatusBadge, Notice, Row, Select, TextArea, TextInput, confirmAction, fmtDateTime, fmtDayNice, relTime, toast, DemoBadge, Seg } from '../kit'
+import { category, Badge, Btn, Card, CategoryChip, CategorySelect, Check, Empty, Field, MemoStatusBadge, Notice, Row, Select, TextArea, TextInput, confirmAction, fmtDateTime, fmtDayNice, relTime, toast, DemoBadge, Seg } from '../kit'
 import { Icon } from '../icons'
 import { navigate, type Route } from '../router'
 import { byId, create, getBlob, getData, list, putBlob, remove, update, useStore, deleteBlob } from '../../store/store'
@@ -11,6 +11,8 @@ import { validateAnalysis } from '../../core/validate'
 import { CASE_STATUS, PRIORITY, type AnalysisItem, type AnalysisResult, type CaseStatus, type Priority } from '../../core/model'
 import { applyItem, defaultDecision, markMemo, type ItemDecision } from '../../services/factory'
 import type { Memo } from '../../store/types'
+import type { JSX } from 'preact'
+import { catIcon } from './Phone'
 
 // --- Enregistrement ---------------------------------------------------------------------------
 
@@ -267,6 +269,7 @@ function Review({ memo, result }: { memo: Memo; result: AnalysisResult }) {
   const d = getData()
   const setItem = (i: number, p: Partial<AnalysisItem>) => setItems(items.map((x, j) => (j === i ? { ...x, ...p } : x)))
   const setDec = (i: number, p: Partial<ItemDecision>) => setDecs(decs.map((x, j) => (j === i ? { ...x, ...p } : x)))
+  const [open, setOpen] = useState<number | null>(null)
   const accepted = decs.filter((x) => x.accept).length
   const validate = () => {
     const ids: string[] = []
@@ -277,12 +280,29 @@ function Review({ memo, result }: { memo: Memo; result: AnalysisResult }) {
   const opts = { defaultHour: d.settings.defaultReminderHour, defaultMinute: 0 }
   return (
     <div class="col gap4">
-      <div class="row between wrap">
-        <h2 class="row"><Icon name="wand" size={20} />Propositions à valider ({items.length})</h2>
-        <div class="row"><Btn onClick={() => setDecs(decs.map((x) => ({ ...x, accept: false })))}>Tout décocher</Btn><Btn kind="primary" icon="check" disabled={!accepted} onClick={validate}>Valider {accepted} élément(s)</Btn></div>
+      <div class="col" style={{ alignItems: 'center', gap: '4px', textAlign: 'center' }}>
+        <span style={{ color: '#FFC857', filter: 'drop-shadow(0 0 8px #FF8A00)' }}><Icon name="sparkles" size={40} /></span>
+        <h2>Analyse des sujets</h2>
+        <span class="small muted">{items.length} sujet(s) identifié(s) · Analyse locale (règles), sans IA</span>
       </div>
-      <Notice icon="info">Rien n'est créé avant votre validation. Les actions <strong>dictées</strong> sont cochées ; les <strong>suggestions</strong> sont décochées par défaut. Analyse locale (règles), sans IA.</Notice>
+      <div>
+        {items.map((it, i) => {
+          const c = category(it.category)
+          const sub = [it.subcategory, it.people.join(' / '), it.progress ? `${it.progress.completed}/${it.progress.total}` : null].filter(Boolean).join(' – ')
+          return (
+            <div class="ph-row" style={{ gridTemplateColumns: 'auto 1fr auto', opacity: decs[i].accept ? 1 : 0.55, outline: open === i ? '1.5px solid #3B82F6' : undefined }} onClick={() => setOpen(open === i ? null : i)} role="button" tabIndex={0}>
+              <span class="ph-icon" style={{ '--c': c?.color } as JSX.CSSProperties}><Icon name={catIcon(it.category)} /></span>
+              <span style={{ minWidth: 0 }}><b class="ellipsis" style={{ display: 'block' }}>{c?.name.split(' /')[0] ?? it.title}</b><span class="xs ellipsis" style={{ display: 'block', color: 'var(--text2)' }}>{it.title}{sub && sub !== it.title ? ` · ${sub}` : ''}</span></span>
+              <button onClick={(e) => { e.stopPropagation(); setDec(i, { accept: !decs[i].accept }) }} aria-pressed={decs[i].accept} aria-label={decs[i].accept ? 'Ne pas créer ce sujet' : 'Créer ce sujet'}
+                style={{ width: '30px', height: '30px', borderRadius: '50%', border: decs[i].accept ? 0 : '2px solid #64748B', background: decs[i].accept ? '#3B82F6' : 'transparent', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer', boxShadow: decs[i].accept ? '0 0 10px #3B82F6' : 'none' }}>{decs[i].accept && <Icon name="check" size={18} />}</button>
+            </div>
+          )
+        })}
+        <p class="xs muted" style={{ margin: '6px 2px 0' }}>Touchez un sujet pour vérifier ou modifier ses actions, dates et rappels. Actions dictées cochées ; suggestions décochées par défaut.</p>
+      </div>
+      <Btn kind="primary" block icon="check" disabled={!accepted} onClick={validate}>Valider et créer les dossiers ({accepted})</Btn>
       {items.map((it, i) => {
+        if (open !== i) return null
         const dec = decs[i]
         const cands = it.possibleExistingCaseIDs.map((cid) => byId('cases', cid)).filter(Boolean)
         return (
@@ -343,7 +363,7 @@ function Review({ memo, result }: { memo: Memo; result: AnalysisResult }) {
           </Card>
         )
       })}
-      <div class="row" style={{ justifyContent: 'flex-end' }}><Btn kind="primary" icon="check" disabled={!accepted} onClick={validate}>Valider {accepted} élément(s)</Btn></div>
+
     </div>
   )
 }

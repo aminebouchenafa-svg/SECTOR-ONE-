@@ -13,6 +13,7 @@ import { memosToProcess, openTasks, waitingFollowUps } from '../services/insight
 import { ContextPanel } from './screens/Dashboard'
 import { Screen } from './screens'
 import { CockpitShell } from './screens/Cockpit'
+import { PhoneBar } from './screens/Phone'
 import { sideFor, skinDef } from './photos'
 
 // --- Thème : appliqué sur <html>, mémorisé hors coffre (aucune donnée métier) ----------------
@@ -71,6 +72,9 @@ function Unlocked({ onLock }: { onLock: () => void }) {
   // Enregistrement interrompu ? On propose de le récupérer.
   useEffect(() => { void getDraft().then((dr) => { if (dr) toast('Un enregistrement interrompu a été retrouvé.', { label: 'Récupérer', run: () => navigate('/enregistrer?recover=1') }) }) }, [])
 
+  // Verrouillage demandé depuis n'importe quel écran.
+  useEffect(() => { const h = () => onLock(); addEventListener('so-lock', h); return () => removeEventListener('so-lock', h) }, [])
+
   // Verrouillage automatique après inactivité.
   useEffect(() => {
     let last = Date.now()
@@ -111,38 +115,11 @@ function Unlocked({ onLock }: { onLock: () => void }) {
 
 // --- iPhone ---------------------------------------------------------------------------------
 
-function PhoneShell({ route, onLock }: { route: Route; onLock: () => void }) {
-  const d = getData()
-  const rail = d.settings.skin === 'hud'
-  const tabs: [string, string, string][] = [['/', 'home', 'Accueil'], ['/dossiers', 'folder', 'Dossiers'], ['', 'mic', ''], ['/agenda', 'calendar', 'Agenda'], ['/taches', 'checkbox', 'Tâches']]
-  const active = (p: string) => (p === '/' ? route.path === '/' : route.path.startsWith(p))
-  const sec = sectionForPath(route.path)
+function PhoneShell({ route }: { route: Route; onLock: () => void }) {
   return (
-    <div class={rail ? 'has-rail' : ''}>
-      <header class="topbar">
-        <img src={LOGO} class="logo-sm" alt="" />
-        <span class="title grow ellipsis">{route.path === '/' ? 'SECTOR ONE' : sec?.label ?? 'SECTOR ONE'}</span>
-        <Btn icon="search" kind="ghost" title="Rechercher" onClick={() => navigate('/recherche')} />
-        <Btn icon="grid" kind="ghost" title="Tous les modules" onClick={() => navigate('/modules')} />
-        <Btn icon="lock" kind="ghost" title="Verrouiller" onClick={onLock} />
-      </header>
+    <div class="ph">
       <Screen route={route} />
-      {rail ? (
-        <>
-          <nav class="siderail" aria-label="Navigation principale">
-            <img src={LOGO} class="logo-sm" alt="" style={{ marginBottom: '8px' }} />
-            {tabs.filter((t) => t[0]).map(([p, i, l]) => <button class={`tab ${active(p) ? 'active' : ''}`} aria-current={active(p) ? 'page' : undefined} onClick={() => navigate(p)}><Icon name={i} /><span>{l}</span></button>)}
-            <button class="tab" onClick={() => navigate('/modules')}><Icon name="grid" /><span>Modules</span></button>
-          </nav>
-          <button class="mic-fab mic-float" aria-label="Nouveau mémo vocal" onClick={() => navigate('/enregistrer')}><Icon name="mic" /></button>
-        </>
-      ) : (
-        <nav class="tabbar" aria-label="Navigation principale">
-          {tabs.map(([p, i, l]) => p === ''
-            ? <button class="mic-fab" aria-label="Nouveau mémo vocal" onClick={() => navigate('/enregistrer')}><Icon name="mic" /></button>
-            : <button class={`tab ${active(p) ? 'active' : ''}`} aria-current={active(p) ? 'page' : undefined} onClick={() => navigate(p)}><Icon name={i} /><span>{l}</span></button>)}
-        </nav>
-      )}
+      <PhoneBar route={route} />
     </div>
   )
 }
