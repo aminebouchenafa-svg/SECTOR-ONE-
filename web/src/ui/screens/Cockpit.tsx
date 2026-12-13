@@ -4,7 +4,9 @@ import { navigate, type Route } from '../router'
 import { getData, list, useStore } from '../../store/store'
 import { frShort, parseDay } from '../../core/dates'
 import { briefingLines, dashboardStats, last7Days, nextActivity } from '../../services/insights'
-import { today, Empty } from '../kit'
+import { today, Empty, Sheet, TextInput, Btn } from '../kit'
+import { useState } from 'preact/hooks'
+import { createPortal } from 'preact/compat'
 import logo from '../../assets/ck/logo.jpg'
 import { Epaulette } from '../Epaulette'
 import { pal } from '../colors'
@@ -162,19 +164,23 @@ function MeteoCard() {
   const icao = d.settings.opsAirport
   const on = !!d.settings.metarOnline
   const { metar, error, loading, refresh } = useMetar(icao, on)
+  const [pick, setPick] = useState(false)
+  const chip = <button class="ck-wx-code" title="Changer d'aérodrome" aria-label={`Aérodrome ${icao} : changer`} onClick={(e) => { e.stopPropagation(); setPick(true) }}>{icao} ▾</button>
+  const sheet = pick && createPortal(<AirportSheet current={icao} onClose={() => setPick(false)} />, document.body)
   const enable = () => {
     if (!confirm(`Afficher le METAR en direct ?\n\nL'application se connectera à aviationweather.gov (service météo public) en envoyant uniquement le code « ${icao} ». Aucune donnée professionnelle n'est transmise. Désactivable dans Paramètres → Météo et infos Ops.`)) return
     mutate((x) => { x.settings.metarOnline = true })
   }
   if (!on) return (
     <section class="ck-card ck-wx" role="button" tabIndex={0} onClick={enable} style={{ cursor: 'pointer' }}>
-      <h3 style={{ marginBottom: '4px' }}>Météo &amp; Ops <span class="ck-wx-code">{icao}</span></h3>
+      <h3 style={{ marginBottom: '4px' }}>Météo &amp; Ops {chip}</h3>
       <div class="ck-meteo"><WeatherIcon icon="partly" size={52} /><div style={{ color: '#DCE6F5' }}>Touchez pour afficher le METAR en direct</div><Icon name="chevron" /></div>
+      {sheet}
     </section>
   )
   return (
     <section class="ck-card ck-wx" role="button" tabIndex={0} title="Actualiser le METAR" onClick={refresh} style={{ cursor: 'pointer' }}>
-      <h3 style={{ marginBottom: '2px' }}>Météo &amp; Ops <span class="ck-wx-code">{icao}</span>{metar?.time && <small>{metar.time}</small>}</h3>
+      <h3 style={{ marginBottom: '2px' }}>Météo &amp; Ops {chip}{metar?.time && <small>{metar.time}</small>}</h3>
       {metar ? (
         <>
           <div class="ck-wx-top">
@@ -188,7 +194,38 @@ function MeteoCard() {
         </>
       ) : <div class="ck-meteo"><WeatherIcon icon="cloudy" size={48} /><div style={{ color: '#DCE6F5' }}>{loading ? 'Chargement du METAR…' : error ?? `Aucun METAR récent pour ${icao}`}</div><span /></div>}
       {metar && error && <div class="xs" style={{ color: '#FFB347' }}>{error} — dernier METAR reçu affiché</div>}
+      {sheet}
     </section>
+  )
+}
+
+const AIRPORTS: [string, string][] = [['DAAG', 'Alger'], ['DAOO', 'Oran'], ['DABC', 'Constantine'], ['DABB', 'Annaba'], ['DAUH', 'Hassi Messaoud'], ['DAAT', 'Tamanrasset'], ['DAUG', 'Ghardaïa'], ['DAOF', 'Tindouf'], ['LFPG', 'Paris-CDG'], ['LFPO', 'Paris-Orly'], ['LFML', 'Marseille'], ['LFLL', 'Lyon']]
+
+/** Choix de l'aérodrome de la carte Météo : liste rapide, récents, ou code OACI libre. */
+function AirportSheet({ current, onClose }: { current: string; onClose: () => void }) {
+  const d = getData()
+  const [code, setCode] = useState('')
+  const choose = (c: string) => {
+    const v = c.trim().toUpperCase()
+    if (!/^[A-Z]{4}$/.test(v)) return
+    mutate((x) => { x.settings.opsAirport = v; x.settings.opsRecent = [v, ...(x.settings.opsRecent ?? []).filter((r) => r !== v)].slice(0, 6) })
+    onClose()
+  }
+  const recent = (d.settings.opsRecent ?? []).filter((r) => !AIRPORTS.some(([c]) => c === r))
+  return (
+    <div>
+      <Sheet title="Aérodrome de la carte Météo" onClose={onClose}>
+        <form class="row" onSubmit={(e) => { e.preventDefault(); choose(code) }}>
+          <div class="grow"><TextInput value={code} onInput={(v) => setCode(v.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4))} placeholder="Code OACI (4 lettres), ex. DAAG" /></div>
+          <Btn kind="primary" type="submit" disabled={code.length !== 4}>Choisir</Btn>
+        </form>
+        {recent.length > 0 && <><div class="small muted" style={{ margin: '14px 0 6px' }}>Récents</div><div class="row wrap">{recent.map((r) => <button class={`chip ${r === current ? 'on' : ''}`} style={{ '--c': '#3B9CFF' } as JSX.CSSProperties} onClick={() => choose(r)}>{r}</button>)}</div></>}
+        <div class="small muted" style={{ margin: '14px 0 6px' }}>Aérodromes</div>
+        <div class="grid tight" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+          {AIRPORTS.map(([c, n]) => <button class={`chip ${c === current ? 'on' : ''}`} style={{ '--c': '#3B9CFF', justifyContent: 'flex-start', padding: '10px 12px' } as JSX.CSSProperties} onClick={() => choose(c)}><b>{c}</b>&nbsp;{n}</button>)}
+        </div>
+      </Sheet>
+    </div>
   )
 }
 

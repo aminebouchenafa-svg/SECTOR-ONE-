@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 1.8.1 — Choix de l'aérodrome depuis la carte Météo
+- Toucher le code OACI de la carte ouvre la liste des aérodromes (Algérie, France), les récents, ou la saisie libre d'un code.
+
 ## 1.8.0 — METAR en direct
 - Carte « Météo & Ops » : METAR de l'aérodrome choisi, affiché en clair (vent, rafales, température, QNH, visibilité) et en brut, actualisé toutes les 10 minutes ou d'un toucher.
 - Dessin du temps présent déduit du METAR (soleil, peu nuageux, couvert, pluie, averses, bruine, neige, orage, brouillard, vent fort, sable).

@@ -712,3 +712,5 @@ tr.colored td:first-child { box-shadow: inset 5px 0 0 var(--k); }
 .ck-stack { grid-template-rows: 1.8fr 1fr; gap: 8px; }
 .ck-stack > section:last-child { padding-top: 6px !important; padding-bottom: 6px !important; }
 .ck-stack > section:last-child .ck-ops { padding: 2px 0; }
+button.ck-wx-code { color: #fff; cursor: pointer; font: inherit; font-size: .78em; font-weight: 700; }
+button.ck-wx-code:hover { background: rgba(59,156,255,.4); }
