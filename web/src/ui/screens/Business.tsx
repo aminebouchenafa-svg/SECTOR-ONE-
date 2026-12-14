@@ -759,12 +759,12 @@ export function People() {
   useStore()
   const [q, setQ] = useState('')
   const [imp, setImp] = useState<{ rows: RosterRow[]; guess: 'CDB' | 'OPL' | '' } | null>(null)
-  const [pop, setPop] = useState<'all' | 'CDB' | 'OPL' | 'other'>('all')
+  const [pop, setPop] = useState<'all' | 'CDB' | 'OPL'>('all')
   const [flag, setFlag] = useState<'' | 'instr' | 'cbta'>('')
   const all = list('people')
   const rk = (p: Person) => normalizeRank(p.rank) || normalizeRank(p.role) || normalizeRank(p.tags.join(' '))
   const count = (r: string) => all.filter((p) => rk(p) === r).length
-  const people = all.filter((p) => (pop === 'all' || (pop === 'other' ? !rk(p) : rk(p) === pop)) && (!flag || (flag === 'instr' ? !!p.instructor?.length : !!p.cbta)) && (!q || fold(`${p.firstName} ${p.lastName} ${p.employeeNumber} ${p.tags.join(' ')} ${p.base ?? ''}`).includes(fold(q)))).sort((a, b) => a.lastName.localeCompare(b.lastName))
+  const people = all.filter((p) => (pop === 'all' || rk(p) === pop) && (!flag || (flag === 'instr' ? !!p.instructor?.length : !!p.cbta)) && (!q || fold(`${p.firstName} ${p.lastName} ${p.employeeNumber} ${p.tags.join(' ')} ${p.base ?? ''}`).includes(fold(q)))).sort((a, b) => a.lastName.localeCompare(b.lastName))
   const dups = similarPeople(list('people'))
   const t = today()
   return (
@@ -775,7 +775,7 @@ export function People() {
       {dups.length > 0 && <Notice tone="orange" icon="people">Doublons possibles (à vérifier, jamais fusionnés automatiquement) : {dups.slice(0, 6).map(([a, b]) => `${a.lastName} ${a.firstName} / ${b.lastName} ${b.firstName}`).join(' · ')}{dups.length > 6 ? ` … (+${dups.length - 6})` : ''}</Notice>}
       <div class="row wrap" style={{ margin: '12px 0' }}>
         <div class="grow" style={{ minWidth: '220px' }}><TextInput value={q} onInput={setQ} placeholder="Nom, prénom, matricule, base…" /></div>
-        <Seg value={pop} options={[['all', `Tous (${all.length})`], ['CDB', `CDB – Commandants (${count('CDB')})`], ['OPL', `FO / OPL – Pilotes (${count('OPL')})`], ...(count('') ? [['other', `Sans fonction (${count('')})`] as ['other', string]] : [])]} onChange={setPop} />
+        <Seg value={pop} options={[['all', `Tous (${all.length})`], ['CDB', `CDB (${count('CDB')})`], ['OPL', `OPL (${count('OPL')})`]]} onChange={setPop} />
         <div class="row wrap" style={{ gap: '6px' }}>
           <button class={`chip ${flag === 'instr' ? 'on' : ''}`} style={{ '--c': '#22C55E' } as JSX.CSSProperties} onClick={() => setFlag(flag === 'instr' ? '' : 'instr')}>Instructeurs ({all.filter((p) => p.instructor?.length).length})</button>
           <button class={`chip ${flag === 'cbta' ? 'on' : ''}`} style={{ '--c': '#22D3EE' } as JSX.CSSProperties} onClick={() => setFlag(flag === 'cbta' ? '' : 'cbta')}>CBTA ({all.filter((p) => p.cbta).length})</button>
@@ -784,7 +784,7 @@ export function People() {
       <Card>{people.length ? <div class="list">{people.slice(0, 300).map((p) => {
         const st = pilotStatus(p, t)
         return <Row icon="person" onClick={() => navigate(`/personnel/${p.id}`)} title={<>{p.lastName} {p.firstName} <DemoBadge on={p.isDemo} /></>}
-          subtitle={<>{rk(p) ? <Badge tone={rk(p) === 'CDB' ? 'orange' : 'blue'}>{rk(p) === 'CDB' ? 'CDB' : 'FO / OPL'}</Badge> : p.rank && <Badge tone="grey">{p.rank}</Badge>}{p.employeeNumber && <span>{p.employeeNumber}</span>}{p.base && <span>{p.base}</span>}
+          subtitle={<>{rk(p) ? <Badge tone={rk(p) === 'CDB' ? 'orange' : 'blue'}>{rk(p)}</Badge> : p.rank && <Badge tone="grey">{p.rank}</Badge>}{p.employeeNumber && <span>{p.employeeNumber}</span>}{p.base && <span>{p.base}</span>}
             {p.instructor?.length ? <Badge tone="green" icon="★">{p.instructor.join(', ')}</Badge> : null}
             {p.cbta && <Badge tone="violet">CBTA</Badge>}
             {st.lc && <Badge tone={LINE_CHECK_STATUS[st.lc.status].tone} icon={LINE_CHECK_STATUS[st.lc.status].icon}>LC : {LINE_CHECK_STATUS[st.lc.status].label}</Badge>}
@@ -799,11 +799,11 @@ export function People() {
 }
 
 function RosterImport({ rows: raw, guess, onClose }: { rows: RosterRow[]; guess: 'CDB' | 'OPL' | ''; onClose: () => void }) {
-  const [fallback, setFallback] = useState<'CDB' | 'OPL' | 'none'>(guess || 'none')
+  const [fallback, setFallback] = useState<'CDB' | 'OPL'>(guess || 'CDB')
   const dd = dedupeRoster(raw)
   const removed = dd.removed
   const missing = dd.rows.filter((r) => !r.rank).length
-  const rows = dd.rows.map((r) => (r.rank || fallback === 'none' ? r : { ...r, rank: fallback, warnings: r.warnings.filter((w) => !w.startsWith('Fonction')) }))
+  const rows = dd.rows.map((r) => (r.rank ? r : { ...r, rank: fallback, warnings: r.warnings.filter((w) => !w.startsWith('Fonction')) }))
   const existing = list('people')
   const match = (r: RosterRow) => existing.find((p) => (r.employeeNumber && p.employeeNumber === r.employeeNumber) || (fold(p.lastName) === fold(r.lastName) && fold(p.firstName) === fold(r.firstName) && !!r.firstName))
   const go = () => {
@@ -823,8 +823,8 @@ function RosterImport({ rows: raw, guess, onClose }: { rows: RosterRow[]; guess:
     <Sheet title="Import de l'effectif" onClose={onClose} wide>
       {removed > 0 && <Notice tone="orange" icon="people">{removed} doublon(s) supprimé(s) dans le fichier (même matricule, ou même nom et prénom).</Notice>}
       {missing > 0 && <div class="card flat" style={{ padding: '10px 12px', margin: '8px 0' }}>
-        <div class="small" style={{ fontWeight: 700, marginBottom: '6px' }}>{missing} pilote(s) sans colonne « Fonction » dans le fichier.{guess && ` D'après le titre ou le nom du fichier, il s'agit d'une liste de ${guess === 'CDB' ? 'commandants de bord (CDB)' : 'FO / OPL'} : vérifiez.`} Les classer comme :</div>
-        <Seg value={fallback} options={[['CDB', 'CDB – Commandants'], ['OPL', 'FO / OPL – Pilotes'], ['none', 'Ne pas préciser']]} onChange={setFallback} />
+        <div class="small" style={{ fontWeight: 700, marginBottom: '6px' }}> {guess ? `D'après le titre du fichier : ` : 'Ce fichier ne précise pas CDB ou OPL.'}{guess && `liste des ${guess}.`} Classer ces pilotes en :</div>
+        <Seg value={fallback} options={[['CDB', 'CDB'], ['OPL', 'OPL']]} onChange={setFallback} />
       </div>}
       <p class="small muted">Colonnes reconnues par leur titre : Nom (ou « Nom et prénom »), Prénom, Matricule, Fonction / Grade (CDB, OPL, TRI…), Base, Type avion. Lu sur cet appareil uniquement. Un pilote déjà présent (même matricule, ou même nom et prénom) est mis à jour ; aucun autre rapprochement automatique.</p>
       {rows.length ? <div class="table-wrap" style={{ maxHeight: '52dvh', marginTop: '10px' }}><table class="table"><thead><tr><th>Nom</th><th>Prénom</th><th>Matricule</th><th>Fonction</th><th>Base</th><th></th></tr></thead>

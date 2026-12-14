@@ -262,7 +262,7 @@ function PersonSheet({ id, preset }: { id?: string; preset?: Partial<Person> }) 
       <div class="form">
         <Field label="Nom"><TextInput value={p.lastName} onInput={(v) => set({ lastName: v })} autoFocus /></Field>
         <Field label="Prénom"><TextInput value={p.firstName} onInput={(v) => set({ firstName: v })} /></Field>
-        <Field label="Grade"><TextInput value={p.rank} onInput={(v) => set({ rank: v })} placeholder="CDB, OPL…" /></Field>
+        <Field label="Grade"><Select value={p.rank === 'CDB' || p.rank === 'OPL' ? p.rank : ''} options={[['', '—'], ['CDB', 'CDB'], ['OPL', 'OPL']]} onChange={(v) => set({ rank: v ?? '' })} /></Field>
         <Field label="Fonction"><TextInput value={p.role} onInput={(v) => set({ role: v })} placeholder="Pilote, TRI, TRE…" /></Field>
         <Field label="Matricule (facultatif)"><TextInput value={p.employeeNumber} onInput={(v) => set({ employeeNumber: v })} /></Field>
         <Field label="Type avion"><TextInput value={p.aircraftType} onInput={(v) => set({ aircraftType: v })} /></Field>
