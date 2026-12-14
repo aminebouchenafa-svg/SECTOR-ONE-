@@ -34,6 +34,8 @@ export interface Settings {
   opsAirport: string
   /** METAR en direct (aviationweather.gov) — activé par l'utilisateur ; seul le code OACI est envoyé. */
   metarOnline: boolean
+  /** Version des horaires de créneaux simulateur appliqués aux séances enregistrées. */
+  slotsVersion?: number
   /** Aérodromes choisis récemment pour la carte Météo. */
   opsRecent?: string[]
   /** Dernier METAR reçu (donnée publique), affiché hors connexion. */

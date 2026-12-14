@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.10.0 — Créneaux simulateur et noms des PEQ
+- Créneaux de 4 h : S1 06:00–10:00, S2 10:15–14:15, S3 14:30–18:30, S4 18:45–22:45, S5 23:00–03:00 ; séances déjà enregistrées mises à jour.
+- Import du planning : la légende des PEQ en tête du fichier (noms des stagiaires) est lue, montrée dans l'aperçu et enregistrée après validation.
+- Les pastilles « PEQ » de la légende sont cliquables : stagiaires (vers leur fiche), progression QT, prochaines séances.
+- « CDB; NOM+FO:NOM » : le grade n'est plus pris pour un nom.
+
 ## 1.9.0 — Hors connexion complet
 - À chaque ouverture en ligne, toute l'interface est enregistrée sur l'appareil (y compris lecture PDF / Excel / Numbers et images) : l'application s'ouvre et fonctionne entièrement sans réseau.
 - Correction : hors connexion, les fichiers en cache n'étaient pas retrouvés (en-tête Vary) → page blanche.

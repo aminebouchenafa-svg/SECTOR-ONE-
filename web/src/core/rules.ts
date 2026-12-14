@@ -304,7 +304,7 @@ export function parseSimCode(raw: string): SimCode | null {
       let p = part
       const c = p.indexOf(':')
       if (c >= 0) p = p.slice(c + 1)
-      p = p.trim()
+      p = p.replace(/^\s*(cdb|cdt|fo|opl)\s*[:;.,-]?\s+/i, '').replace(/^\s*(cdb|cdt|fo|opl)\s*[:;.,-]\s*/i, '').trim()
       if (p) participants.push(p)
     }
   }
@@ -313,6 +313,11 @@ export function parseSimCode(raw: string): SimCode | null {
 
 export interface SimSlot { id: number; start: string; end: string }
 export const DEFAULT_SLOTS: SimSlot[] = [
+  { id: 1, start: '06:00', end: '10:00' }, { id: 2, start: '10:15', end: '14:15' }, { id: 3, start: '14:30', end: '18:30' },
+  { id: 4, start: '18:45', end: '22:45' }, { id: 5, start: '23:00', end: '03:00' }
+]
+/** Horaires utilisés avant la version 1.10 (pour la mise à jour des séances déjà enregistrées). */
+export const OLD_SLOTS: SimSlot[] = [
   { id: 1, start: '05:20', end: '09:20' }, { id: 2, start: '09:30', end: '13:30' }, { id: 3, start: '13:40', end: '17:40' },
   { id: 4, start: '20:00', end: '00:00' }, { id: 5, start: '00:10', end: '04:10' }
 ]
@@ -479,4 +484,46 @@ export function dedupeLineChecks(rows: LineCheckImportRow[]): { rows: LineCheckI
   for (const r of rows) { const k = `${fold(r.employeeNumber || r.name)}|${r.population}`; map.delete(k); map.set(k, r) }
   const out = [...map.values()]
   return { rows: out, removed: rows.length - out.length }
+}
+
+// ---------------------------------------------------------------------------
+// Légende des PEQ en tête du planning simulateur (« PEQ 34 : CDB X / OPL Y », ou noms dans les cellules voisines).
+
+const isSessionCode = (rest: string) => /^\s*[:\-–]?\s*(fbs|ffs|fffs|skt|skill|zftt|lvo|rnav|uprt|cbta|lpc|opc)\b/i.test(rest)
+const looksLikeDate = (c: string) => /\d{1,2}[\/.\-]\d{1,2}([\/.\-]\d{2,4})?/.test(c) || /^\d{5}$/.test(c.trim())
+
+function splitNames(t: string): string[] {
+  return t.split(/\s*(?:\/|\+|;|,|\n|\s-\s|\bet\b)\s*/i).map((x) => x.replace(/^[:\-–\s]+|[:\-–\s]+$/g, '').trim()).filter((x) => x.length > 1 && !/^peq\b/i.test(x))
+}
+
+/** Lit la composition des PEQ dans la légende du fichier (avant la première ligne de planning datée).
+ *  Retourne { crew → noms } ; rien n'est inventé : sans nom lisible, le PEQ n'est pas retenu. */
+export function parsePeqLegend(rows: string[][], today: ISODay): Map<number, string[]> {
+  const out = new Map<number, string[]>()
+  let end = rows.findIndex((r) => r.slice(0, 4).some((c) => !!parsePlanningDay(c ?? '', today)))
+  if (end < 0) end = rows.length
+  const head = rows.slice(0, end)
+  head.forEach((row, ri) => row.forEach((cell, ci) => {
+    const m = /^\s*p\.?\s*e\.?\s*q\.?\s*n?°?\s*(\d{1,3})\b([\s\S]*)$/i.exec(cell ?? '')
+    if (!m || isSessionCode(m[2])) return
+    const crew = +m[1]
+    let names = splitNames(m[2])
+    if (!names.length) { // noms dans les cellules à droite, jusqu'au PEQ suivant
+      for (let k = ci + 1; k < row.length && names.length < 4; k++) {
+        const v = (row[k] ?? '').trim()
+        if (/^\s*p\.?\s*e\.?\s*q/i.test(v)) break
+        if (v && !looksLikeDate(v)) names.push(...splitNames(v))
+        else if (!v && names.length) break
+      }
+    }
+    if (!names.length) { // ou en dessous, dans la même colonne
+      for (let k = ri + 1; k < head.length && names.length < 4; k++) {
+        const v = (head[k][ci] ?? '').trim()
+        if (!v || /^\s*p\.?\s*e\.?\s*q/i.test(v) || looksLikeDate(v)) break
+        names.push(...splitNames(v))
+      }
+    }
+    if (names.length && !out.has(crew)) out.set(crew, [...new Set(names)])
+  }))
+  return out
 }

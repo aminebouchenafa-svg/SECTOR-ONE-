@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dedupeLineChecks, dedupeRoster, parseSimCode, planSimImport, simWindow, type SimImportEntry, type SimLike, type RosterRow, type LineCheckImportRow } from './rules'
+import { parsePeqLegend, DEFAULT_SLOTS, dedupeLineChecks, dedupeRoster, parseSimCode, planSimImport, simWindow, type SimImportEntry, type SimLike, type RosterRow, type LineCheckImportRow } from './rules'
 
 // Données FICTIVES uniquement.
 const E = (day: string, slot: number, raw: string): SimImportEntry => ({ day, slot, instructor: 'INSTR X', code: parseSimCode(raw)! })
@@ -41,5 +41,28 @@ describe('Doublons à l’import', () => {
     const L = (name: string, status: string, population: 'CDB' | 'FO' = 'CDB') => ({ number: 1, employeeNumber: null, name, base: null, population, lastCheck: null, lastCheckUncertain: false, plannedDate: null, plannedUncertain: false, status, observation: '', warnings: [] }) as unknown as LineCheckImportRow
     const r = dedupeLineChecks([L('PILOTE A', 'PROG'), L('PILOTE B', 'OK'), L('Pilote A', 'OK'), L('PILOTE A', 'OK', 'FO')])
     expect(r.rows.map((x) => `${x.name}/${x.status}/${x.population}`)).toEqual(['PILOTE B/OK/CDB', 'Pilote A/OK/CDB', 'PILOTE A/OK/FO'])
+  })
+})
+
+describe('Planning simulateur — légende PEQ et créneaux', () => {
+  it('créneaux de 4 h : S1 06:00, S2 10:15, S3 14:30, S4 18:45, S5 23:00', () => {
+    expect(DEFAULT_SLOTS.map((x) => `${x.start}-${x.end}`)).toEqual(['06:00-10:00', '10:15-14:15', '14:30-18:30', '18:45-22:45', '23:00-03:00'])
+  })
+  it('lit les noms des PEQ (même cellule, cellules voisines ou en dessous), ignore les séances', () => {
+    const rows = [
+      ['PLANNING SIMU B737NG (FICTIF)', '', '', ''],
+      ['PEQ 34 : CDB ALPHA / OPL BRAVO', '', 'PEQ 35', 'CDB CHARLIE', 'OPL DELTA'],
+      ['PEQ 36', '', 'PEQ 37 FBS 2', ''],
+      ['CDB ECHO', '', '', ''],
+      ['OPL FOXTROT', '', '', ''],
+      ['', '', '', ''],
+      ['Lundi', '14/12/2026', 'INSTR A', 'INSTR B'],
+      ['', '', 'PEQ 34 FBS 1', 'PEQ 99 : CDB ZULU']
+    ]
+    const m = parsePeqLegend(rows, '2026-12-14')
+    expect(Object.fromEntries(m)).toEqual({ 34: ['CDB ALPHA', 'OPL BRAVO'], 35: ['CDB CHARLIE', 'OPL DELTA'], 36: ['CDB ECHO', 'OPL FOXTROT'] })
+  })
+  it('« CDB; RIDA+FO:BOUDERMINE » → participants sans le grade', () => {
+    expect(parseSimCode('CDB; RIDA+FO:BOUDERMINE')!.participants).toEqual(['RIDA', 'BOUDERMINE'])
   })
 })

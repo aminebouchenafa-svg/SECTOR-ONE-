@@ -714,3 +714,7 @@ tr.colored td:first-child { box-shadow: inset 5px 0 0 var(--k); }
 .ck-stack > section:last-child .ck-ops { padding: 2px 0; }
 button.ck-wx-code { color: #fff; cursor: pointer; font: inherit; font-size: .78em; font-weight: 700; }
 button.ck-wx-code:hover { background: rgba(59,156,255,.4); }
+.sim-legend .peq-chip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .82rem; padding: 4px 10px; border-radius: 99px; cursor: pointer; color: var(--text);
+  background: color-mix(in srgb, var(--k) 20%, transparent); border: 1px solid color-mix(in srgb, var(--k) 55%, transparent); }
+.sim-legend .peq-chip:hover { background: color-mix(in srgb, var(--k) 40%, transparent); }
+.sim-legend .peq-chip i { width: 10px; height: 10px; border-radius: 3px; background: var(--k); }

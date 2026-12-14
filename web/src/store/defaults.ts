@@ -1,3 +1,4 @@
+import { DEFAULT_SLOTS, OLD_SLOTS } from '../core/rules'
 import { CATEGORY_CATALOG } from '../core/model'
 import { DEFAULT_LC_RULE } from '../core/rules'
 import type { AppData, DictionaryEntry, Settings } from './types'
@@ -67,6 +68,14 @@ export function upgrade(d: Partial<AppData>): AppData {
   }
   // Design v4 : modèle « Cockpit » fourni par l'utilisateur (nuit bleue).
   if (out.settings.designVersion < 4) { out.settings.skin = 'neon'; out.settings.designVersion = 4 }
+  // Créneaux simulateur v2 (S1 06:00 … S5 23:00) : mise à jour des séances qui avaient les anciens horaires par défaut.
+  if ((out.settings.slotsVersion ?? 1) < 2) {
+    for (const x of out.simSessions ?? []) {
+      const old = OLD_SLOTS.find((o) => o.id === x.slot), neu = DEFAULT_SLOTS.find((o) => o.id === x.slot)
+      if (old && neu && x.start === old.start) { x.start = neu.start; x.end = neu.end }
+    }
+    out.settings.slotsVersion = 2
+  }
   for (const k of Object.keys(base) as (keyof AppData)[]) {
     if (Array.isArray(base[k]) && !Array.isArray(out[k])) (out as unknown as Record<string, unknown>)[k] = []
   }

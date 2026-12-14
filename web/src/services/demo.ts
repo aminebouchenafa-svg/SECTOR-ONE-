@@ -47,9 +47,9 @@ export function loadDemo() {
       const c = parseSimCode(code)!
       return { id: uid(), ...b, date: day, slot, start, end, instructor: instr, code, kind: c.kind, crewNumber: c.crewNumber, lesson: c.lesson, participants: c.participants, simulator: 'FFS B737NG', site: 'ALG', status: 'SCHEDULED' as const, reason: '', history: [] }
     }
-    const s1 = sim(addDays(t, -2), 1, 'PEQ 7 FBS 1', 'INSTR A', '05:20', '09:20'), s2 = sim(addDays(t, 1), 2, 'PEQ 7 FBS 2', 'INSTR B', '09:30', '13:30')
-    const s3 = sim(addDays(t, 8), 3, 'CDB:BENALI+FO:ALPHA', 'INSTR C', '13:40', '17:40'), s4 = sim(addDays(t, 10), 3, 'CDB:AMRANI+FO:BRAVO', 'INSTR A', '13:40', '17:40')
-    const s5 = sim(addDays(t, 2), 1, 'PEQ 8 FBS 1', 'INSTR B', '05:20', '09:20'), s6 = sim(addDays(t, 3), 4, 'PEQ 8 FBS 2', 'INSTR C', '18:00', '22:00')
+    const s1 = sim(addDays(t, -2), 1, 'PEQ 7 FBS 1', 'INSTR A', '06:00', '10:00'), s2 = sim(addDays(t, 1), 2, 'PEQ 7 FBS 2', 'INSTR B', '10:15', '14:15')
+    const s3 = sim(addDays(t, 8), 3, 'CDB:BENALI+FO:ALPHA', 'INSTR C', '14:30', '18:30'), s4 = sim(addDays(t, 10), 3, 'CDB:AMRANI+FO:BRAVO', 'INSTR A', '14:30', '18:30')
+    const s5 = sim(addDays(t, 2), 1, 'PEQ 8 FBS 1', 'INSTR B', '06:00', '10:00'), s6 = sim(addDays(t, 3), 4, 'PEQ 8 FBS 2', 'INSTR C', '18:45', '22:45')
     d.simSessions.unshift(s1, s2, s3, s4, s5, s6)
     d.peqs.unshift({ id: uid(), ...b, crew: 7, members: ['CDB STAGIAIRE UN', 'OPL STAGIAIRE DEUX'], notes: 'Composition fictive (démo).' },
       { id: uid(), ...b, crew: 8, members: ['CDB STAGIAIRE TROIS', 'OPL STAGIAIRE QUATRE'], notes: '' })
