@@ -718,3 +718,13 @@ button.ck-wx-code:hover { background: rgba(59,156,255,.4); }
   background: color-mix(in srgb, var(--k) 20%, transparent); border: 1px solid color-mix(in srgb, var(--k) 55%, transparent); }
 .sim-legend .peq-chip:hover { background: color-mix(in srgb, var(--k) 40%, transparent); }
 .sim-legend .peq-chip i { width: 10px; height: 10px; border-radius: 3px; background: var(--k); }
+/* Parcours PL */
+.pl-stepper { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px; }
+.pl-stepper .st { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: .82rem; color: var(--text2); position: relative; }
+.pl-stepper .st i { font-style: normal; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; border: 2px solid color-mix(in srgb, var(--c) 60%, transparent); color: var(--c); }
+.pl-stepper .st.done i { background: var(--c); color: #0B1220; border-color: var(--c); }
+.pl-stepper .st.on i { background: var(--c); color: #fff; box-shadow: 0 0 14px var(--c); border-color: #fff; }
+.pl-stepper .st.on span { color: var(--text); font-weight: 700; }
+.pl-bars > div { display: grid; grid-template-columns: 70px 1fr auto; gap: 10px; align-items: center; padding: 4px 0; }
+.pl-bars .tr { height: 12px; border-radius: 6px; background: rgba(120,150,190,.22); overflow: hidden; }
+.pl-bars .tr div { height: 100%; border-radius: 6px; }

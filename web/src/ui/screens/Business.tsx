@@ -1,3 +1,5 @@
+import { PL_STAGES } from '../../core/pl'
+import { PlDetail, PlTracks } from './PL'
 import { useEffect, useState } from 'preact/hooks'
 import type { ComponentChildren, JSX } from 'preact'
 import { Badge, Btn, Card, Check, Empty, Field, Notice, Progress, Row, Seg, Select, Sheet, TextArea, TextInput, confirmAction, fmtDateTime, fmtDayNice, today, toast, DemoBadge, CaseStatusBadge, category, PriorityBadge } from '../kit'
@@ -585,6 +587,7 @@ export function Tracks({ type }: { type: TrackType }) {
   const [st, setSt] = useState<'ACTIVE' | 'all'>('ACTIVE')
   const items = list('tracks').filter((t) => t.type === type && (st === 'all' || t.status === 'ACTIVE'))
   const [title, icon, unit] = TRACK_TITLE[type]
+  if (type === 'PL') return <PlTracks />
   const add = () => {
     const total = type === 'EVAL' ? getData().settings.evaluationFlightsTotal : type === 'LINE' ? 10 : 6
     const x = create('tracks', { type, person: '', program: '', startDate: today(), instructor: '', total, steps: Array.from({ length: total }, (_, k) => ({ n: k + 1, date: null, instructor: '', status: 'TODO' as const, comment: '' })), difficulties: '', bilan: '', status: 'ACTIVE' })
@@ -593,7 +596,7 @@ export function Tracks({ type }: { type: TrackType }) {
   return (
     <div class="page">
       <div class="page-head"><h1>{title}</h1><div class="row"><Seg value={st} options={[['ACTIVE', 'En cours'], ['all', 'Tous']]} onChange={setSt} /><Btn kind="primary" icon="plus" onClick={add}>Nouveau suivi</Btn></div></div>
-      {type === 'PL' && <p class="small muted" style={{ marginBottom: '10px' }}>Terminologie interne conservée. Les objectifs de suivi se configurent selon le programme applicable.</p>}
+      
       {items.length ? <div class="grid">{items.map((t) => {
         const done = t.steps.filter((s) => s.status === 'DONE').length
         const next = t.steps.find((s) => s.status === 'PLANNED')
@@ -617,6 +620,7 @@ export function TrackDetail({ id }: { id: string }) {
   useStore()
   const t = byId('tracks', id)
   if (!t) return <div class="page"><Empty title="Suivi introuvable" /></div>
+  if (t.type === 'PL') return <PlDetail t={t} />
   const [title, icon, unit] = TRACK_TITLE[t.type]
   const set = (p: Partial<Track>) => update('tracks', t.id, p)
   const setStep = (k: number, p: Partial<Track['steps'][number]>) => set({ steps: t.steps.map((s, j) => (j === k ? { ...s, ...p } : s)) })
@@ -756,10 +760,11 @@ export function People() {
   const [q, setQ] = useState('')
   const [imp, setImp] = useState<{ rows: RosterRow[]; guess: 'CDB' | 'OPL' | '' } | null>(null)
   const [pop, setPop] = useState<'all' | 'CDB' | 'OPL' | 'other'>('all')
+  const [flag, setFlag] = useState<'' | 'instr' | 'cbta'>('')
   const all = list('people')
   const rk = (p: Person) => normalizeRank(p.rank) || normalizeRank(p.role) || normalizeRank(p.tags.join(' '))
   const count = (r: string) => all.filter((p) => rk(p) === r).length
-  const people = all.filter((p) => (pop === 'all' || (pop === 'other' ? !rk(p) : rk(p) === pop)) && (!q || fold(`${p.firstName} ${p.lastName} ${p.employeeNumber} ${p.tags.join(' ')} ${p.base ?? ''}`).includes(fold(q)))).sort((a, b) => a.lastName.localeCompare(b.lastName))
+  const people = all.filter((p) => (pop === 'all' || (pop === 'other' ? !rk(p) : rk(p) === pop)) && (!flag || (flag === 'instr' ? !!p.instructor?.length : !!p.cbta)) && (!q || fold(`${p.firstName} ${p.lastName} ${p.employeeNumber} ${p.tags.join(' ')} ${p.base ?? ''}`).includes(fold(q)))).sort((a, b) => a.lastName.localeCompare(b.lastName))
   const dups = similarPeople(list('people'))
   const t = today()
   return (
@@ -771,11 +776,17 @@ export function People() {
       <div class="row wrap" style={{ margin: '12px 0' }}>
         <div class="grow" style={{ minWidth: '220px' }}><TextInput value={q} onInput={setQ} placeholder="Nom, prénom, matricule, base…" /></div>
         <Seg value={pop} options={[['all', `Tous (${all.length})`], ['CDB', `CDB – Commandants (${count('CDB')})`], ['OPL', `FO / OPL – Pilotes (${count('OPL')})`], ...(count('') ? [['other', `Sans fonction (${count('')})`] as ['other', string]] : [])]} onChange={setPop} />
+        <div class="row wrap" style={{ gap: '6px' }}>
+          <button class={`chip ${flag === 'instr' ? 'on' : ''}`} style={{ '--c': '#22C55E' } as JSX.CSSProperties} onClick={() => setFlag(flag === 'instr' ? '' : 'instr')}>Instructeurs ({all.filter((p) => p.instructor?.length).length})</button>
+          <button class={`chip ${flag === 'cbta' ? 'on' : ''}`} style={{ '--c': '#22D3EE' } as JSX.CSSProperties} onClick={() => setFlag(flag === 'cbta' ? '' : 'cbta')}>CBTA ({all.filter((p) => p.cbta).length})</button>
+        </div>
       </div>
       <Card>{people.length ? <div class="list">{people.slice(0, 300).map((p) => {
         const st = pilotStatus(p, t)
         return <Row icon="person" onClick={() => navigate(`/personnel/${p.id}`)} title={<>{p.lastName} {p.firstName} <DemoBadge on={p.isDemo} /></>}
           subtitle={<>{rk(p) ? <Badge tone={rk(p) === 'CDB' ? 'orange' : 'blue'}>{rk(p) === 'CDB' ? 'CDB' : 'FO / OPL'}</Badge> : p.rank && <Badge tone="grey">{p.rank}</Badge>}{p.employeeNumber && <span>{p.employeeNumber}</span>}{p.base && <span>{p.base}</span>}
+            {p.instructor?.length ? <Badge tone="green" icon="★">{p.instructor.join(', ')}</Badge> : null}
+            {p.cbta && <Badge tone="violet">CBTA</Badge>}
             {st.lc && <Badge tone={LINE_CHECK_STATUS[st.lc.status].tone} icon={LINE_CHECK_STATUS[st.lc.status].icon}>LC : {LINE_CHECK_STATUS[st.lc.status].label}</Badge>}
             {st.nextSim && <Badge tone="blue" icon="◷">Simu {shortD(st.nextSim.date)}</Badge>}
             {st.overdue > 0 && <Badge tone="red" icon="⏰">{st.overdue} en retard</Badge>}
@@ -898,7 +909,11 @@ export function PersonDetail({ id }: { id: string }) {
           <span style={{ width: '52px', height: '52px', borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 800, color: '#fff', background: 'radial-gradient(circle at 30% 30%, #2B4A7A, #0D1A2E)', boxShadow: '0 0 0 2px #22D3EE', flex: 'none' }}>{(p.lastName[0] ?? '') + (p.firstName[0] ?? '')}</span>
           <div class="col" style={{ gap: 0, minWidth: 0 }}><h1 class="ellipsis">{p.lastName} {p.firstName}</h1><span class="small muted">{[p.rank, p.role, p.employeeNumber && `Matricule ${p.employeeNumber}`, p.base, p.aircraftType].filter(Boolean).join(' · ')}</span></div>
           <DemoBadge on={p.isDemo} /></div>
-        <Btn icon="edit" onClick={() => openSheet({ type: 'person', id: p.id })}>Modifier</Btn>
+        <div class="row wrap">
+          <button class={`chip ${p.instructor?.length ? 'on' : ''}`} style={{ '--c': '#22C55E' } as JSX.CSSProperties} title="Qualifications d'instructeur : modifier" onClick={() => openSheet({ type: 'person', id: p.id })}>{p.instructor?.length ? `★ ${p.instructor.join(', ')}` : 'Non instructeur'}</button>
+          <button class={`chip ${p.cbta ? 'on' : ''}`} style={{ '--c': '#22D3EE' } as JSX.CSSProperties} aria-pressed={!!p.cbta} title="CBTA : oui / non" onClick={() => update('people', p.id, { cbta: !p.cbta }, `CBTA : ${!p.cbta ? 'oui' : 'non'} — ${p.lastName}`)}>{p.cbta ? '✓ CBTA' : 'CBTA : non'}</button>
+          <Btn icon="edit" onClick={() => openSheet({ type: 'person', id: p.id })}>Modifier</Btn>
+        </div>
       </div>
       <div class="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', marginBottom: '16px' }}>
         <Box title="Line Check" icon="seal" onClick={lc ? () => navigate(`/line-checks?q=${encodeURIComponent(lc.name)}`) : undefined}>
@@ -928,7 +943,7 @@ export function PersonDetail({ id }: { id: string }) {
         <Box title="Formation en cours" icon="route">
           {tracks.length ? tracks.map((x) => { const done = x.steps.filter((s) => s.status === 'DONE').length; return (
             <button class="ph-row" style={{ gridTemplateColumns: '1fr auto 14px', marginBottom: '6px' }} onClick={() => navigate(`/suivi/${x.type.toLowerCase()}/${x.id}`)}>
-              <span class="small ellipsis">{x.type === 'EVAL' ? "Vols d'évaluation" : x.type === 'PL' ? 'Instruction PL' : 'Instruction en ligne'}</span><b>{done}/{x.total}</b><Icon name="chevron" size={14} /></button>) })
+              <span class="small ellipsis">{x.type === 'EVAL' ? "Vols d'évaluation" : x.type === 'PL' ? `Instruction PL${x.pl ? ' — ' + (PL_STAGES.find((s) => s.id === x.pl!.stage)?.label ?? '') : ''}` : 'Instruction en ligne'}</span><b>{done}/{x.total}</b><Icon name="chevron" size={14} /></button>) })
             : <span class="small muted">Aucun suivi d'instruction ou d'évaluation.</span>}
         </Box>
         <Box title="Échéances à venir" icon="calendar">

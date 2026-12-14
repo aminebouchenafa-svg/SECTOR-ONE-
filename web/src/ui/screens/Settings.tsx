@@ -1,3 +1,4 @@
+import { DEFAULT_PL_THRESHOLDS } from '../../core/pl'
 import { useEffect, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { Badge, Btn, Card, Check, Empty, Field, Notice, Row, Select, Sheet, TextArea, TextInput, confirmAction, fmtDateTime, toast } from '../kit'
@@ -242,6 +243,14 @@ function Rules() {
       </Card>
       <Card title="Vols d'évaluation" icon="checklist">
         <Field label="Nombre de vols requis par défaut (selon le programme applicable)"><TextInput type="number" min={1} max={20} value={s.evaluationFlightsTotal} onInput={(v) => mutate((d) => { d.settings.evaluationFlightsTotal = Math.max(1, Number(v) || 5) })} /></Field>
+      </Card>
+      <Card title="Instruction PL" icon="shield">
+        <p class="small muted" style={{ marginBottom: '8px' }}>Fin des leçons PL lorsque l'un des deux seuils est atteint (critères indiqués par vous).</p>
+        <div class="form">
+          <Field label="Nombre de leçons PL"><TextInput type="number" min={1} max={100} value={(s.plThresholds ?? DEFAULT_PL_THRESHOLDS).lessons} onInput={(v) => mutate((d) => { d.settings.plThresholds = { ...(d.settings.plThresholds ?? DEFAULT_PL_THRESHOLDS), lessons: Math.max(1, Number(v) || 25) } })} /></Field>
+          <Field label="Nombre d'heures PL"><TextInput type="number" min={1} max={500} value={(s.plThresholds ?? DEFAULT_PL_THRESHOLDS).hours} onInput={(v) => mutate((d) => { d.settings.plThresholds = { ...(d.settings.plThresholds ?? DEFAULT_PL_THRESHOLDS), hours: Math.max(1, Number(v) || 100) } })} /></Field>
+          <Field label="Vols d'évaluation après check-nav et vol local"><TextInput type="number" min={1} max={20} value={(s.plThresholds ?? DEFAULT_PL_THRESHOLDS).evalFlights} onInput={(v) => mutate((d) => { d.settings.plThresholds = { ...(d.settings.plThresholds ?? DEFAULT_PL_THRESHOLDS), evalFlights: Math.max(1, Number(v) || 5) } })} /></Field>
+        </div>
       </Card>
       <Card title="Échéance des Line Checks" icon="seal">
         <p class="small">Règle proposée d'après la lecture de votre document. <strong>À vérifier vous-même</strong> dans la version officielle en vigueur avant de l'activer.</p>

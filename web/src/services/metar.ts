@@ -11,7 +11,9 @@ const TTL = 10 * 60 * 1000
 export async function fetchMetar(icao: string): Promise<Metar | null> {
   const code = icao.trim().toUpperCase()
   if (!/^[A-Z]{4}$/.test(code)) throw new Error('Code OACI invalide')
-  const res = await fetch(`https://aviationweather.gov/api/data/metar?ids=${code}&format=raw`, { cache: 'no-store', referrerPolicy: 'no-referrer', credentials: 'omit' })
+  let res: Response
+  try { res = await fetch(`https://aviationweather.gov/api/data/metar?ids=${code}&format=raw`, { cache: 'no-store', referrerPolicy: 'no-referrer', credentials: 'omit' }) }
+  catch { throw new Error(navigator.onLine ? 'Le service météo refuse les connexions venant d’une application web (restriction du site).' : 'Hors connexion') }
   if (!res.ok) throw new Error(`Service météo indisponible (${res.status})`)
   const line = (await res.text()).split('\n').map((l) => l.trim()).find((l) => l.includes(code))
   return line ? parseMetar(line) : null

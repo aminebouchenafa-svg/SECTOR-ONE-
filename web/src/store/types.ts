@@ -1,3 +1,4 @@
+import type { PlPipeline, PlThresholds } from '../core/pl'
 import type { ISODay } from '../core/dates'
 import type { AnalysisResult, CaseStatus, CategoryDef, EventKind, ItemOrigin, MemoStatus, Priority, TaskStatus } from '../core/model'
 import type { LineCheckRule, LineCheckStatus, SimKind } from '../core/rules'
@@ -34,6 +35,10 @@ export interface Settings {
   opsAirport: string
   /** METAR en direct (aviationweather.gov) — activé par l'utilisateur ; seul le code OACI est envoyé. */
   metarOnline: boolean
+  /** Seuils de fin de PL (indiqués par l'utilisateur) : 25 leçons ou 100 heures ; 5 vols d'évaluation. */
+  plThresholds?: PlThresholds
+  /** Instructeurs évaluateurs désignés pour l'année. */
+  plEvaluators?: { year: number; names: string[] }
   /** Version des horaires de créneaux simulateur appliqués aux séances enregistrées. */
   slotsVersion?: number
   /** Aérodromes choisis récemment pour la carte Météo. */
@@ -162,6 +167,10 @@ export interface Person extends Base {
   notes: string
   tags: string[]
   base?: string
+  /** Qualifications d'instructeur (TRI, TRE, SFI, SFE, Instructeur PL…) — saisies par l'utilisateur. */
+  instructor?: string[]
+  /** Formé / habilité CBTA — saisi par l'utilisateur. */
+  cbta?: boolean
 }
 
 export interface LineCheck extends Base {
@@ -219,7 +228,7 @@ export interface SimSwap extends Base {
 }
 
 export type TrackType = 'LINE' | 'PL' | 'EVAL'
-export interface TrackStep { n: number; date: ISODay | null; instructor: string; status: 'TODO' | 'PLANNED' | 'DONE' | 'CANCELLED'; comment: string }
+export interface TrackStep { n: number; date: ISODay | null; instructor: string; status: 'TODO' | 'PLANNED' | 'DONE' | 'CANCELLED'; comment: string; hours?: number | null }
 export interface Track extends Base {
   type: TrackType
   person: string
@@ -231,6 +240,8 @@ export interface Track extends Base {
   difficulties: string
   bilan: string
   status: 'ACTIVE' | 'PAUSED' | 'FINISHED' | 'CANCELLED'
+  /** Parcours PL (check-nav, vols d'évaluation, collège, sortie) — instruction PL uniquement. */
+  pl?: PlPipeline
 }
 
 export type CourseStatus = 'TO_SCHEDULE' | 'SCHEDULED' | 'PREPARING' | 'CONFIRMED' | 'DONE' | 'CANCELLED' | 'POSTPONED'

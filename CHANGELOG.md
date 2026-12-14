@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.13.0 — Parcours PL, instructeurs et CBTA
+- Instruction PL : parcours complet Leçons PL (25 leçons ou 100 heures, seuils modifiables) → Check-nav & vol local (instructeur désigné par la NAC) → 5 vols d'évaluation (évaluateurs de l'année) → Collège → Sortie du secteur (QT ATR ou Direct Entry NG). Prochaine action suggérée ; chaque passage d'étape est validé par l'utilisateur.
+- Liste annuelle des instructeurs évaluateurs ; vue par étape avec compteurs.
+- Fiche pilote : qualifications d'instructeur (TRI, TRE, SFI, SFE, Instructeur PL…) et CBTA oui / non ; filtres « Instructeurs » et « CBTA » dans Équipages.
+- Météo : message clair lorsque le service refuse les connexions depuis l'application.
+
 ## 1.12.0 — Mémo vocal : classement automatique
 - Écran d'enregistrement : carte « Activer la transcription automatique » (consentement explicite : la voix passe par le service de dictée du navigateur).
 - Mémo transcrit : l'analyse se lance d'elle-même à l'arrêt de l'enregistrement et l'écran défile jusqu'aux sujets proposés (validation par l'utilisateur).

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
+import type { JSX } from 'preact'
 import { Btn, CategorySelect, Check, Field, Select, Sheet, TextArea, TextInput, confirmAction, toast, today } from './kit'
 import { byId, create, getData, remove, update } from '../store/store'
 import { CASE_STATUS, EVENT_KIND, PRIORITY, TASK_STATUS, type CaseStatus, type EventKind, type Priority, type TaskStatus } from '../core/model'
@@ -242,6 +243,8 @@ function FollowUpSheet({ id, preset }: { id?: string; preset?: Partial<FollowUp>
 
 // --- Personne -------------------------------------------------------------------------------------
 
+export const INSTR_QUALS = ['Instructeur', 'TRI', 'TRE', 'SFI', 'SFE', 'Instructeur PL', 'Instructeur sol']
+
 function PersonSheet({ id, preset }: { id?: string; preset?: Partial<Person> }) {
   const existing = id ? byId('people', id) : undefined
   const [p, setP] = useState<Person>(() => (existing ? { ...existing } : { firstName: '', lastName: '', employeeNumber: '', rank: '', role: '', aircraftType: 'B737', contact: '', notes: '', tags: [], ...preset } as Person))
@@ -265,6 +268,12 @@ function PersonSheet({ id, preset }: { id?: string; preset?: Partial<Person> }) 
         <Field label="Type avion"><TextInput value={p.aircraftType} onInput={(v) => set({ aircraftType: v })} /></Field>
         <Field label="Base"><TextInput value={p.base ?? ''} onInput={(v) => set({ base: v })} /></Field>
         <Field label="Contact professionnel (facultatif)" full><TextInput value={p.contact} onInput={(v) => set({ contact: v })} /></Field>
+        <div class="full card flat" style={{ padding: '10px 12px' }}>
+          <div class="small" style={{ fontWeight: 700, marginBottom: '6px' }}>Instructeur</div>
+          <div class="row wrap" style={{ gap: '6px' }}>{INSTR_QUALS.map((q) => { const on = (p.instructor ?? []).includes(q); return <button type="button" class={`chip ${on ? 'on' : ''}`} style={{ '--c': '#22C55E' } as JSX.CSSProperties} aria-pressed={on} onClick={() => set({ instructor: on ? (p.instructor ?? []).filter((x) => x !== q) : [...(p.instructor ?? []), q] })}>{on ? '✓ ' : ''}{q}</button> })}</div>
+          <div class="small" style={{ fontWeight: 700, margin: '10px 0 6px' }}>CBTA</div>
+          <Check checked={!!p.cbta} onChange={(v) => set({ cbta: v })} label="CBTA (oui)" />
+        </div>
         <Field label="Étiquettes" full><TextInput value={tags} onInput={setTags} placeholder="Candidat TRI, …" /></Field>
         <Field label="Notes" full><TextArea value={p.notes} onInput={(v) => set({ notes: v })} /></Field>
       </div>
