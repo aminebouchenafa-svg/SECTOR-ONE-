@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.11.0 — Équipages : CDB et FO / OPL
+- Équipages : onglets « Tous », « CDB – Commandants », « FO / OPL – Pilotes » (avec effectifs), et « Sans fonction » s'il en reste.
+- Fonction reconnue sous toutes ses formes (CDB, Cdt, Commandant, Captain / FO, F/O, OPL, Copilote, Pilote de ligne).
+- Import d'une liste sans colonne « Fonction » (ex. classement professionnel) : la population est devinée d'après le titre ou le nom du fichier, proposée à l'utilisateur, modifiable avant import. Réimporter met à jour les pilotes existants.
+- Doublons possibles : deux homonymes aux prénoms ou matricules différents ne sont plus signalés.
+
 ## 1.10.0 — Créneaux simulateur et noms des PEQ
 - Créneaux de 4 h : S1 06:00–10:00, S2 10:15–14:15, S3 14:30–18:30, S4 18:45–22:45, S5 23:00–03:00 ; séances déjà enregistrées mises à jour.
 - Import du planning : la légende des PEQ en tête du fichier (noms des stagiaires) est lue, montrée dans l'aperçu et enregistrée après validation.

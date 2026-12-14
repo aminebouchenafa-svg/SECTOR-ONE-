@@ -94,14 +94,19 @@ export function matchCases(item: Pick<AnalysisItem, 'people' | 'title' | 'subcat
 // ---------------------------------------------------------------------------
 // Doublons de personnes (signalés, jamais fusionnés automatiquement).
 
-export function similarPeople<T extends { id: string; firstName: string; lastName: string }>(people: T[]): [T, T][] {
+export function similarPeople<T extends { id: string; firstName: string; lastName: string; employeeNumber?: string }>(people: T[]): [T, T][] {
   const pairs: [T, T][] = []
   for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
     const a = people[i], b = people[j]
     const la = fold(a.lastName).trim(), lb = fold(b.lastName).trim()
     if (!la || !lb) continue
     const close = la === lb || (la.length >= 4 && lb.length >= 4 && lev1(la, lb))
-    if (close) pairs.push([a, b])
+    // Homonymes distincts : prénoms d'initiales différentes, ou matricules différents → pas un doublon.
+    const fa = fold(a.firstName).trim(), fb = fold(b.firstName).trim()
+    const firstOk = !fa || !fb || fa[0] === fb[0]
+    const ea = (a.employeeNumber ?? '').trim(), eb = (b.employeeNumber ?? '').trim()
+    const empOk = !ea || !eb || ea === eb
+    if (close && firstOk && empOk) pairs.push([a, b])
   }
   return pairs
 }
@@ -399,7 +404,20 @@ export function splitFullName(full: string): { lastName: string; firstName: stri
   return { lastName: parts[0], firstName: parts.slice(1).join(' ') }
 }
 
-const RANKS: [RegExp, string][] = [[/\b(cdb|commandant|captain|cpt)\b/, 'CDB'], [/\b(opl|fo|copilote|first officer|officier pilote)\b/, 'OPL']]
+const RANKS: [RegExp, string][] = [[/\b(cdb|cdt|commandants?|captains?|cpt|capt|commandants? de bord)\b/, 'CDB'], [/\b(opl|fo|f\/o|copilotes?|first officers?|officiers? pilotes?|pilotes? de ligne)\b/, 'OPL']]
+
+/** Fonction normalisée d'un pilote : « CDB », « OPL » (FO, copilote, pilote de ligne) ou '' si inconnue. */
+export function normalizeRank(text: string | null | undefined): 'CDB' | 'OPL' | '' {
+  const f = fold(text ?? '').replace(/[_\-.]/g, ' ')
+  return (RANKS.find(([re]) => re.test(f))?.[1] as 'CDB' | 'OPL' | undefined) ?? ''
+}
+
+/** Devine la population d'une liste (CDB ou OPL) d'après le nom du fichier, de la feuille et le titre (premières lignes). */
+export function guessPopulation(fileName: string, sheetName: string, rows: string[][]): 'CDB' | 'OPL' | '' {
+  const head = rows.slice(0, 6).flat().filter((c) => c && !/^\d/.test(c) && c.length < 120).join(' ')
+  for (const src of [head, sheetName, fileName]) { const r = normalizeRank(src); if (r) return r }
+  return ''
+}
 const ROLES = /\b(tri|tre|sfi|sfe|instructeur|examinateur)\b/g
 
 export function parseRosterRows(rows: string[][]): RosterRow[] {

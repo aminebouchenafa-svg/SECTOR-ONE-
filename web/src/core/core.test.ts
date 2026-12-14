@@ -134,6 +134,8 @@ describe('Outils', () => {
   it('doublons de personnes signalés', () => {
     const p = [{ id: '1', firstName: 'A', lastName: 'Benali' }, { id: '2', firstName: 'A.', lastName: 'Benalli' }, { id: '3', firstName: 'B', lastName: 'Karim' }]
     expect(similarPeople(p).map(([a, b]) => a.id + b.id)).toEqual(['12'])
+    const q = [{ id: '1', firstName: 'Golf', lastName: 'PILOTE' }, { id: '2', firstName: 'Hotel', lastName: 'PILOTE' }, { id: '3', firstName: 'Golf', lastName: 'PILOTE', employeeNumber: '9' }, { id: '4', firstName: 'Golf', lastName: 'PILOTE', employeeNumber: '8' }]
+    expect(similarPeople(q).map(([a, b]) => a.id + b.id)).toEqual(['13', '14'])
   })
 })
 

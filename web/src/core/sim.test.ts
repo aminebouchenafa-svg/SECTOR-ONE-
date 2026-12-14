@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parsePeqLegend, DEFAULT_SLOTS, dedupeLineChecks, dedupeRoster, parseSimCode, planSimImport, simWindow, type SimImportEntry, type SimLike, type RosterRow, type LineCheckImportRow } from './rules'
+import { normalizeRank, guessPopulation, parsePeqLegend, DEFAULT_SLOTS, dedupeLineChecks, dedupeRoster, parseSimCode, planSimImport, simWindow, type SimImportEntry, type SimLike, type RosterRow, type LineCheckImportRow } from './rules'
 
 // Données FICTIVES uniquement.
 const E = (day: string, slot: number, raw: string): SimImportEntry => ({ day, slot, instructor: 'INSTR X', code: parseSimCode(raw)! })
@@ -64,5 +64,16 @@ describe('Planning simulateur — légende PEQ et créneaux', () => {
   })
   it('« CDB; RIDA+FO:BOUDERMINE » → participants sans le grade', () => {
     expect(parseSimCode('CDB; RIDA+FO:BOUDERMINE')!.participants).toEqual(['RIDA', 'BOUDERMINE'])
+  })
+})
+
+describe('Équipages — fonction CDB / OPL', () => {
+  it('normalise les libellés', () => {
+    expect(['CDB', 'Cdt', 'Commandant de bord', 'Captain', 'FO', 'F/O', 'OPL', 'Copilote', 'Pilote de ligne', 'TRI'].map(normalizeRank)).toEqual(['CDB', 'CDB', 'CDB', 'CDB', 'OPL', 'OPL', 'OPL', 'OPL', 'OPL', ''])
+  })
+  it('devine la population d’un classement d’après le titre ou le nom du fichier', () => {
+    expect(guessPopulation('CLASSEMENT_PROFESSIONNEL_DEFINITIF_FO_ANNEE_2026.pdf', 'Page 1', [['Rang', 'Nom']])).toBe('OPL')
+    expect(guessPopulation('liste.xlsx', 'Feuille 1', [['CLASSEMENT PROFESSIONNEL DEFINITIF CDB ANNEE 2026'], ['Rang', 'Nom']])).toBe('CDB')
+    expect(guessPopulation('liste.xlsx', 'Feuille 1', [['Rang', 'Nom']])).toBe('')
   })
 })

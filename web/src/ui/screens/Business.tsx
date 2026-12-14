@@ -5,7 +5,7 @@ import { Icon } from '../icons'
 import { navigate, type Route } from '../router'
 import { byId, create, getData, list, mutate, remove, update, useStore } from '../../store/store'
 import { addDays, frShort, daysBetween, type ISODay } from '../../core/dates'
-import { parsePeqLegend, dedupeLineChecks, dedupeRoster, planSimImport, simWindow, isImportedSession, splitFullName, parseRosterRows, type RosterRow, DEFAULT_SLOTS, LINE_CHECK_STATUS, QT_SOURCE, QT_STEPS, SIM_KIND_LABEL, lcExpiry, parseLineCheckRows, parseSimCode, parseSimPlanningRows, qtProgress, similarPeople, type LineCheckImportRow, type LineCheckStatus, type SimImportEntry } from '../../core/rules'
+import { normalizeRank, guessPopulation, parsePeqLegend, dedupeLineChecks, dedupeRoster, planSimImport, simWindow, isImportedSession, splitFullName, parseRosterRows, type RosterRow, DEFAULT_SLOTS, LINE_CHECK_STATUS, QT_SOURCE, QT_STEPS, SIM_KIND_LABEL, lcExpiry, parseLineCheckRows, parseSimCode, parseSimPlanningRows, qtProgress, similarPeople, type LineCheckImportRow, type LineCheckStatus, type SimImportEntry } from '../../core/rules'
 import { PRIORITY, type Priority } from '../../core/model'
 import { downloadBlob } from '../../store/backup'
 import { openSheet } from '../sheets'
@@ -23,13 +23,13 @@ const SIM_STATUS: Record<SimStatus, { label: string; tone: 'blue' | 'yellow' | '
 }
 
 /** Choix d'un tableau (Excel .xlsx ou CSV) dans Fichiers : aucun filtre, pour que tous les fichiers soient sélectionnables. */
-function pickTable(onSheets: (sheets: TableSheet[]) => void) {
+function pickTable(onSheets: (sheets: TableSheet[], fileName: string) => void) {
   const i = document.createElement('input')
   i.type = 'file'
   i.onchange = async () => {
     const f = i.files?.[0]
     if (!f) return
-    try { onSheets(await readTableFile(f)) } catch (e) { alert((e as Error).message) }
+    try { onSheets(await readTableFile(f), f.name) } catch (e) { alert((e as Error).message) }
   }
   i.click()
 }
@@ -754,38 +754,45 @@ function CourseSheet({ c, onClose }: { c: GroundCourse | null; onClose: () => vo
 export function People() {
   useStore()
   const [q, setQ] = useState('')
-  const [imp, setImp] = useState<RosterRow[] | null>(null)
-  const [pop, setPop] = useState<'all' | 'CDB' | 'OPL'>('all')
-  const people = list('people').filter((p) => (pop === 'all' || p.rank === pop) && (!q || fold(`${p.firstName} ${p.lastName} ${p.employeeNumber} ${p.tags.join(' ')} ${p.base ?? ''}`).includes(fold(q)))).sort((a, b) => a.lastName.localeCompare(b.lastName))
+  const [imp, setImp] = useState<{ rows: RosterRow[]; guess: 'CDB' | 'OPL' | '' } | null>(null)
+  const [pop, setPop] = useState<'all' | 'CDB' | 'OPL' | 'other'>('all')
+  const all = list('people')
+  const rk = (p: Person) => normalizeRank(p.rank) || normalizeRank(p.role) || normalizeRank(p.tags.join(' '))
+  const count = (r: string) => all.filter((p) => rk(p) === r).length
+  const people = all.filter((p) => (pop === 'all' || (pop === 'other' ? !rk(p) : rk(p) === pop)) && (!q || fold(`${p.firstName} ${p.lastName} ${p.employeeNumber} ${p.tags.join(' ')} ${p.base ?? ''}`).includes(fold(q)))).sort((a, b) => a.lastName.localeCompare(b.lastName))
   const dups = similarPeople(list('people'))
   const t = today()
   return (
     <div class="page">
       <div class="page-head"><h1>Équipages</h1>
-        <div class="row wrap"><Btn icon="upload" onClick={() => pickTable((sh) => setImp(sh.flatMap((x) => parseRosterRows(x.rows))))}>Importer l'effectif</Btn><Btn kind="primary" icon="plus" onClick={() => openSheet({ type: 'person' })}>Pilote</Btn></div>
+        <div class="row wrap"><Btn icon="upload" onClick={() => pickTable((sh, name) => setImp({ rows: sh.flatMap((x) => parseRosterRows(x.rows).map((r) => r.rank ? r : { ...r, rank: guessPopulation('', x.name, []) })), guess: guessPopulation(name, sh[0]?.name ?? '', sh[0]?.rows ?? []) }))}>Importer l'effectif</Btn><Btn kind="primary" icon="plus" onClick={() => openSheet({ type: 'person' })}>Pilote</Btn></div>
       </div>
-      {dups.length > 0 && <Notice tone="orange" icon="people">Doublons possibles (à vérifier, jamais fusionnés automatiquement) : {dups.map(([a, b]) => `${a.lastName} / ${b.lastName}`).join(' · ')}</Notice>}
+      {dups.length > 0 && <Notice tone="orange" icon="people">Doublons possibles (à vérifier, jamais fusionnés automatiquement) : {dups.slice(0, 6).map(([a, b]) => `${a.lastName} ${a.firstName} / ${b.lastName} ${b.firstName}`).join(' · ')}{dups.length > 6 ? ` … (+${dups.length - 6})` : ''}</Notice>}
       <div class="row wrap" style={{ margin: '12px 0' }}>
         <div class="grow" style={{ minWidth: '220px' }}><TextInput value={q} onInput={setQ} placeholder="Nom, prénom, matricule, base…" /></div>
-        <Seg value={pop} options={[['all', `Tous (${list('people').length})`], ['CDB', 'CDB'], ['OPL', 'OPL']]} onChange={setPop} />
+        <Seg value={pop} options={[['all', `Tous (${all.length})`], ['CDB', `CDB – Commandants (${count('CDB')})`], ['OPL', `FO / OPL – Pilotes (${count('OPL')})`], ...(count('') ? [['other', `Sans fonction (${count('')})`] as ['other', string]] : [])]} onChange={setPop} />
       </div>
       <Card>{people.length ? <div class="list">{people.slice(0, 300).map((p) => {
         const st = pilotStatus(p, t)
         return <Row icon="person" onClick={() => navigate(`/personnel/${p.id}`)} title={<>{p.lastName} {p.firstName} <DemoBadge on={p.isDemo} /></>}
-          subtitle={<>{p.rank && <Badge tone="blue">{p.rank}</Badge>}{p.employeeNumber && <span>{p.employeeNumber}</span>}{p.base && <span>{p.base}</span>}
+          subtitle={<>{rk(p) ? <Badge tone={rk(p) === 'CDB' ? 'orange' : 'blue'}>{rk(p) === 'CDB' ? 'CDB' : 'FO / OPL'}</Badge> : p.rank && <Badge tone="grey">{p.rank}</Badge>}{p.employeeNumber && <span>{p.employeeNumber}</span>}{p.base && <span>{p.base}</span>}
             {st.lc && <Badge tone={LINE_CHECK_STATUS[st.lc.status].tone} icon={LINE_CHECK_STATUS[st.lc.status].icon}>LC : {LINE_CHECK_STATUS[st.lc.status].label}</Badge>}
             {st.nextSim && <Badge tone="blue" icon="◷">Simu {shortD(st.nextSim.date)}</Badge>}
             {st.overdue > 0 && <Badge tone="red" icon="⏰">{st.overdue} en retard</Badge>}
             {p.tags.map((x) => <Badge tone="violet">{x}</Badge>)}</>} />
       })}</div> : <Empty icon="person" title="Aucun pilote">Importez la liste de l'effectif (Numbers, Excel, CSV ou PDF) : nom, prénom, matricule, fonction, base.</Empty>}</Card>
       {people.length > 300 && <p class="xs muted">300 premiers affichés : affinez la recherche.</p>}
-      {imp && <RosterImport rows={imp} onClose={() => setImp(null)} />}
+      {imp && <RosterImport rows={imp.rows} guess={imp.guess} onClose={() => setImp(null)} />}
     </div>
   )
 }
 
-function RosterImport({ rows: raw, onClose }: { rows: RosterRow[]; onClose: () => void }) {
-  const { rows, removed } = dedupeRoster(raw)
+function RosterImport({ rows: raw, guess, onClose }: { rows: RosterRow[]; guess: 'CDB' | 'OPL' | ''; onClose: () => void }) {
+  const [fallback, setFallback] = useState<'CDB' | 'OPL' | 'none'>(guess || 'none')
+  const dd = dedupeRoster(raw)
+  const removed = dd.removed
+  const missing = dd.rows.filter((r) => !r.rank).length
+  const rows = dd.rows.map((r) => (r.rank || fallback === 'none' ? r : { ...r, rank: fallback, warnings: r.warnings.filter((w) => !w.startsWith('Fonction')) }))
   const existing = list('people')
   const match = (r: RosterRow) => existing.find((p) => (r.employeeNumber && p.employeeNumber === r.employeeNumber) || (fold(p.lastName) === fold(r.lastName) && fold(p.firstName) === fold(r.firstName) && !!r.firstName))
   const go = () => {
@@ -804,6 +811,10 @@ function RosterImport({ rows: raw, onClose }: { rows: RosterRow[]; onClose: () =
   return (
     <Sheet title="Import de l'effectif" onClose={onClose} wide>
       {removed > 0 && <Notice tone="orange" icon="people">{removed} doublon(s) supprimé(s) dans le fichier (même matricule, ou même nom et prénom).</Notice>}
+      {missing > 0 && <div class="card flat" style={{ padding: '10px 12px', margin: '8px 0' }}>
+        <div class="small" style={{ fontWeight: 700, marginBottom: '6px' }}>{missing} pilote(s) sans colonne « Fonction » dans le fichier.{guess && ` D'après le titre ou le nom du fichier, il s'agit d'une liste de ${guess === 'CDB' ? 'commandants de bord (CDB)' : 'FO / OPL'} : vérifiez.`} Les classer comme :</div>
+        <Seg value={fallback} options={[['CDB', 'CDB – Commandants'], ['OPL', 'FO / OPL – Pilotes'], ['none', 'Ne pas préciser']]} onChange={setFallback} />
+      </div>}
       <p class="small muted">Colonnes reconnues par leur titre : Nom (ou « Nom et prénom »), Prénom, Matricule, Fonction / Grade (CDB, OPL, TRI…), Base, Type avion. Lu sur cet appareil uniquement. Un pilote déjà présent (même matricule, ou même nom et prénom) est mis à jour ; aucun autre rapprochement automatique.</p>
       {rows.length ? <div class="table-wrap" style={{ maxHeight: '52dvh', marginTop: '10px' }}><table class="table"><thead><tr><th>Nom</th><th>Prénom</th><th>Matricule</th><th>Fonction</th><th>Base</th><th></th></tr></thead>
         <tbody>{rows.map((r) => <tr><td>{r.lastName}</td><td>{r.firstName}</td><td>{r.employeeNumber}</td><td>{r.rank} {r.role}</td><td>{r.base}</td><td class="xs" style={{ color: match(r) ? '#22D3EE' : r.warnings.length ? 'var(--orange)' : undefined }}>{match(r) ? 'Mise à jour' : r.warnings.join(' ')}</td></tr>)}</tbody></table></div>
