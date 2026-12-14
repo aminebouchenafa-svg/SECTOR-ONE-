@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 1.12.0 — Mémo vocal : classement automatique
+- Écran d'enregistrement : carte « Activer la transcription automatique » (consentement explicite : la voix passe par le service de dictée du navigateur).
+- Mémo transcrit : l'analyse se lance d'elle-même à l'arrêt de l'enregistrement et l'écran défile jusqu'aux sujets proposés (validation par l'utilisateur).
+- Mémo vocal sans texte : explication claire (le navigateur ne transcrit pas un audio déjà enregistré) et marche à suivre (micro du clavier).
+
 ## 1.11.0 — Équipages : CDB et FO / OPL
 - Équipages : onglets « Tous », « CDB – Commandants », « FO / OPL – Pilotes » (avec effectifs), et « Sans fonction » s'il en reste.
 - Fonction reconnue sous toutes ses formes (CDB, Cdt, Commandant, Captain / FO, F/O, OPL, Copilote, Pilote de ligne).
