@@ -784,7 +784,7 @@ export function People() {
       <Card>{people.length ? <div class="list">{people.slice(0, 300).map((p) => {
         const st = pilotStatus(p, t)
         return <Row icon="person" onClick={() => navigate(`/personnel/${p.id}`)} title={<>{p.lastName} {p.firstName} <DemoBadge on={p.isDemo} /></>}
-          subtitle={<>{rk(p) ? <Badge tone={rk(p) === 'CDB' ? 'orange' : 'blue'}>{rk(p)}</Badge> : p.rank && <Badge tone="grey">{p.rank}</Badge>}{p.employeeNumber && <span>{p.employeeNumber}</span>}{p.base && <span>{p.base}</span>}
+          subtitle={<><button class="rank-toggle" style={{ '--c': rk(p) === 'CDB' ? '#FF9A1F' : rk(p) === 'OPL' ? '#3B9CFF' : '#94A3B8' } as JSX.CSSProperties} title="Toucher pour passer CDB ↔ OPL" aria-label={`Fonction ${rk(p) || 'non renseignée'} : toucher pour changer`} onClick={(e) => { e.stopPropagation(); const to = rk(p) === 'CDB' ? 'OPL' : 'CDB'; update('people', p.id, { rank: to }, `${p.lastName} : ${rk(p) || '—'} → ${to}`) }}>{rk(p) || 'CDB / OPL ?'} ⇄</button>{p.employeeNumber && <span>{p.employeeNumber}</span>}{p.base && <span>{p.base}</span>}
             {p.instructor?.length ? <Badge tone="green" icon="★">{p.instructor.join(', ')}</Badge> : null}
             {p.cbta && <Badge tone="violet">CBTA</Badge>}
             {st.lc && <Badge tone={LINE_CHECK_STATUS[st.lc.status].tone} icon={LINE_CHECK_STATUS[st.lc.status].icon}>LC : {LINE_CHECK_STATUS[st.lc.status].label}</Badge>}
@@ -799,13 +799,15 @@ export function People() {
 }
 
 function RosterImport({ rows: raw, guess, onClose }: { rows: RosterRow[]; guess: 'CDB' | 'OPL' | ''; onClose: () => void }) {
-  const [fallback, setFallback] = useState<'CDB' | 'OPL'>(guess || 'CDB')
+  // Aucune valeur par défaut silencieuse : sans indice dans le fichier, l'utilisateur choisit CDB ou OPL avant d'importer.
+  const [fallback, setFallback] = useState<'CDB' | 'OPL' | ''>(guess)
+  const existing = list('people')
+  const match = (r: RosterRow) => existing.find((p) => (r.employeeNumber && p.employeeNumber === r.employeeNumber) || (fold(p.lastName) === fold(r.lastName) && fold(p.firstName) === fold(r.firstName) && !!r.firstName))
   const dd = dedupeRoster(raw)
   const removed = dd.removed
   const missing = dd.rows.filter((r) => !r.rank).length
-  const rows = dd.rows.map((r) => (r.rank ? r : { ...r, rank: fallback, warnings: r.warnings.filter((w) => !w.startsWith('Fonction')) }))
-  const existing = list('people')
-  const match = (r: RosterRow) => existing.find((p) => (r.employeeNumber && p.employeeNumber === r.employeeNumber) || (fold(p.lastName) === fold(r.lastName) && fold(p.firstName) === fold(r.firstName) && !!r.firstName))
+  const rows = dd.rows.map((r) => (r.rank || !fallback ? r : { ...r, rank: fallback, warnings: r.warnings.filter((w) => !w.startsWith('Fonction')) }))
+  const changes = rows.filter((r) => { const p = match(r); return p && r.rank && normalizeRank(p.rank) && normalizeRank(p.rank) !== r.rank }).length
   const go = () => {
     let added = 0, updated = 0
     mutate((d) => {
@@ -823,14 +825,15 @@ function RosterImport({ rows: raw, guess, onClose }: { rows: RosterRow[]; guess:
     <Sheet title="Import de l'effectif" onClose={onClose} wide>
       {removed > 0 && <Notice tone="orange" icon="people">{removed} doublon(s) supprimé(s) dans le fichier (même matricule, ou même nom et prénom).</Notice>}
       {missing > 0 && <div class="card flat" style={{ padding: '10px 12px', margin: '8px 0' }}>
-        <div class="small" style={{ fontWeight: 700, marginBottom: '6px' }}> {guess ? `D'après le titre du fichier : ` : 'Ce fichier ne précise pas CDB ou OPL.'}{guess && `liste des ${guess}.`} Classer ces pilotes en :</div>
-        <Seg value={fallback} options={[['CDB', 'CDB'], ['OPL', 'OPL']]} onChange={setFallback} />
+        <div class="small" style={{ fontWeight: 700, marginBottom: '6px' }}>{guess ? `D'après le titre du fichier : liste des ${guess}. Vérifiez :` : '⚠ Ce fichier ne dit pas s’il s’agit de CDB ou d’OPL. Choisissez :'}</div>
+        <Seg value={fallback || ('' as 'CDB')} options={[['CDB', 'Liste des CDB'], ['OPL', 'Liste des OPL']]} onChange={setFallback} />
       </div>}
+      {changes > 0 && <Notice tone="orange" icon="people">{changes} pilote(s) déjà enregistré(s) changeront de liste (ex. CDB → {fallback || 'OPL'}) : c'est le moyen de corriger un import précédent.</Notice>}
       <p class="small muted">Colonnes reconnues par leur titre : Nom (ou « Nom et prénom »), Prénom, Matricule, Fonction / Grade (CDB, OPL, TRI…), Base, Type avion. Lu sur cet appareil uniquement. Un pilote déjà présent (même matricule, ou même nom et prénom) est mis à jour ; aucun autre rapprochement automatique.</p>
       {rows.length ? <div class="table-wrap" style={{ maxHeight: '52dvh', marginTop: '10px' }}><table class="table"><thead><tr><th>Nom</th><th>Prénom</th><th>Matricule</th><th>Fonction</th><th>Base</th><th></th></tr></thead>
-        <tbody>{rows.map((r) => <tr><td>{r.lastName}</td><td>{r.firstName}</td><td>{r.employeeNumber}</td><td>{r.rank} {r.role}</td><td>{r.base}</td><td class="xs" style={{ color: match(r) ? '#22D3EE' : r.warnings.length ? 'var(--orange)' : undefined }}>{match(r) ? 'Mise à jour' : r.warnings.join(' ')}</td></tr>)}</tbody></table></div>
+        <tbody>{rows.map((r) => <tr><td>{r.lastName}</td><td>{r.firstName}</td><td>{r.employeeNumber}</td><td>{(() => { const p = match(r); const before = p ? normalizeRank(p.rank) : ''; return before && r.rank && before !== r.rank ? <b style={{ color: '#FFB347' }}>{before} → {r.rank}</b> : r.rank || <span style={{ color: '#FFB347' }}>à choisir</span> })()} {r.role}</td><td>{r.base}</td><td class="xs" style={{ color: match(r) ? '#22D3EE' : r.warnings.length ? 'var(--orange)' : undefined }}>{match(r) ? 'Mise à jour' : r.warnings.join(' ')}</td></tr>)}</tbody></table></div>
         : <Empty icon="upload" title="Aucun pilote reconnu dans ce fichier">Vérifiez qu'une colonne s'intitule « Nom ».</Empty>}
-      <div class="row" style={{ justifyContent: 'flex-end', marginTop: '14px' }}><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" disabled={!rows.length} onClick={go}>Importer {rows.length} pilote(s)</Btn></div>
+      <div class="row" style={{ justifyContent: 'flex-end', marginTop: '14px' }}><Btn onClick={onClose}>Annuler</Btn><Btn kind="primary" disabled={!rows.length || (missing > 0 && !fallback)} onClick={go}>{missing > 0 && !fallback ? 'Choisissez CDB ou OPL' : `Importer ${rows.length} pilote(s)`}</Btn></div>
     </Sheet>
   )
 }

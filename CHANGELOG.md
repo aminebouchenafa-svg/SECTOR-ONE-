@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 1.13.1 — Équipages : CDB / OPL sans erreur
+- Import de l'effectif : plus de valeur « CDB » par défaut silencieuse. Si le fichier n'indique pas la population, l'import est bloqué tant que l'utilisateur n'a pas choisi « Liste des CDB » ou « Liste des OPL ».
+- Réimporter une liste corrige les pilotes déjà enregistrés : l'aperçu affiche « CDB → OPL » pour chacun.
+- Liste Équipages : pastille CDB / OPL à toucher pour corriger un pilote en un geste.
+
 ## 2.0.0-alpha — Mon programme (Phase 1, branche feature/mon-roster, non publiée)
 - Nouvel écran « Mon programme » (Planification) : vues Mois et Jour, couleur + libellé par type d'activité, heures en UTC (Z) et heure d'Alger, services qui passent minuit, plusieurs activités le même jour, notes personnelles conservées à chaque import.
 - Import du PDF officiel eCrew « Personal Crew Schedule Report » : grille lue par position du texte (présentation, étapes, heures réelles « A », mises en place « * », contrôles « (E) », retards, type avion, lignes F et D additionnées pour un service sur deux jours) ; sections Expiry Dates, Training Details (stagiaires reliés aux fiches pilotes sur validation), Descriptions (heures de présence simulateur), Total Hours. « Other Crew » et « Hotel Information » ne sont pas importés.
