@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.16.0 — Suivis simplifiés, choix des pilotes, étoiles instructeur
+- Pilote et instructeurs choisis dans la liste Équipages : on tape les premières lettres, la liste propose, on touche (instructeurs ★ en premier ; évaluateurs de l'année proposés pour les vols d'évaluation PL).
+- Équipages : étoile ☆ / ★ sur chaque pilote pour le marquer instructeur d'un toucher.
+- Instruction PL : séances x / 25 et heures x / 100 avec barres et boutons − / + ; le détail leçon par leçon devient facultatif. Le parcours (check-nav, évaluations, collège, sortie) est conservé.
+- Instruction en ligne : pilote, étapes effectuées, heures de vol ; détail vol par vol facultatif.
+
 ## 1.15.0 — Mémo vocal : classement sans chercher
 - Premier appui sur le micro : l'application demande directement l'accord pour la transcription automatique (une seule fois). Avec le texte, l'analyse se lance d'elle-même à l'arrêt.
 - Mémo sans texte (dictée du navigateur indisponible ou refusée) : bouton « Dicter le texte » qui ouvre le clavier (touche 🎤) ; à la fermeture du clavier, l'analyse se lance d'elle-même.

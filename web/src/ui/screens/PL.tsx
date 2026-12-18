@@ -1,3 +1,4 @@
+import { PersonPicker } from '../PersonPicker'
 import { useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { Badge, Btn, Card, Empty, Field, Notice, Seg, Select, Sheet, TextArea, TextInput, confirmAction, today, toast, DemoBadge } from '../kit'
@@ -15,6 +16,27 @@ const STAGE_COLOR: Record<PlStage, string> = { PL: '#A970FF', CHECKNAV: '#3B9CFF
 const EV_STATUS: [PlEvent['status'], string][] = [['TODO', 'À programmer'], ['PLANNED', 'Programmé'], ['DONE', 'Effectué'], ['CANCELLED', 'Annulé']]
 const th = () => getData().settings.plThresholds ?? DEFAULT_PL_THRESHOLDS
 const pipe = (t: Track): PlPipeline => t.pl ?? newPipeline(th())
+/** Leçons comptées : saisie simple (nombre + heures) si renseignée, sinon le détail leçon par leçon. */
+export function lessonsOf(t: Track) {
+  if (t.doneCount != null || t.hoursDone != null) {
+    const n = t.doneCount ?? 0, h = t.hoursDone ?? 0
+    const out: { status: 'DONE' | 'TODO'; hours: number }[] = Array.from({ length: n }, (_, i) => ({ status: 'DONE', hours: i === 0 ? h : 0 }))
+    if (!n && h) out.push({ status: 'DONE', hours: h }) // heures sans séance comptée : compté comme 1 leçon pour les heures
+    return out
+  }
+  return t.steps
+}
+
+/** Compteur avec boutons − / + (saisie directe possible). */
+export function Counter({ value, onChange, step = 1, min = 0, label }: { value: number; onChange: (v: number) => void; step?: number; min?: number; label: string }) {
+  return (
+    <div class="stepper" role="group" aria-label={label}>
+      <button type="button" aria-label={`${label} : moins`} onClick={() => onChange(Math.max(min, Math.round((value - step) * 10) / 10))}>−</button>
+      <input class="input" type="number" inputMode="decimal" step={step} min={min} value={value} onChange={(e) => onChange(Math.max(min, Number((e.target as HTMLInputElement).value) || 0))} />
+      <button type="button" aria-label={`${label} : plus`} onClick={() => onChange(Math.round((value + step) * 10) / 10)}>+</button>
+    </div>
+  )
+}
 
 /** Noms proposés : évaluateurs de l'année et pilotes marqués « instructeur ». */
 function InstructorList({ id, evaluators }: { id: string; evaluators?: boolean }) {
@@ -46,14 +68,14 @@ export function PlTracks() {
       </div>
       <div style={{ marginBottom: '12px' }}><Seg value={f} options={[['active', 'En cours'], ...PL_STAGES.map((s) => [s.id, s.label] as [PlStage, string]), ['all', 'Tous']]} onChange={setF} /></div>
       {items.length ? <div class="grid">{items.map((t) => {
-        const p = pipe(t), pr = plProgress(t.steps, th())
+        const p = pipe(t), pr = plProgress(lessonsOf(t), th())
         return (
           <section class="card clickable" style={{ borderTop: `5px solid ${STAGE_COLOR[p.stage]}`, cursor: 'pointer' }} onClick={() => navigate(`/suivi/pl/${t.id}`)}>
             <div class="row between"><strong style={{ fontSize: '1.05rem' }}>{t.person || 'Pilote non renseigné'}</strong><DemoBadge on={t.isDemo} /></div>
             <div style={{ margin: '6px 0' }}><span class="chip on" style={{ '--c': STAGE_COLOR[p.stage] } as JSX.CSSProperties}>{PL_STAGES.find((s) => s.id === p.stage)!.label}</span>{t.status !== 'ACTIVE' && <> <Badge tone="grey">{t.status === 'FINISHED' ? 'Terminé' : t.status === 'PAUSED' ? 'En pause' : 'Annulé'}</Badge></>}</div>
             <div class="small">Leçons : <b>{pr.lessons}/{th().lessons}</b> · Heures : <b>{pr.hours}/{th().hours}</b></div>
             <Stepper stage={p.stage} small />
-            <div class="xs muted" style={{ marginTop: '6px' }}>{plNextAction(p, t.steps, th())}</div>
+            <div class="xs muted" style={{ marginTop: '6px' }}>{plNextAction(p, lessonsOf(t), th())}</div>
           </section>
         )
       })}</div> : <Card><Empty icon="shield" title="Aucun pilote dans cette liste">Ajoutez un pilote en instruction PL.</Empty></Card>}
@@ -100,7 +122,7 @@ function EventRow({ label, e, onChange, listId }: { label: string; e: PlEvent; o
     <tr>
       <td><b>{label}</b></td>
       <td><input class="input" type="date" value={e.date ?? ''} onChange={(x) => { const v = (x.target as HTMLInputElement).value || null; onChange({ date: v, status: e.status === 'TODO' && v ? 'PLANNED' : e.status }) }} /></td>
-      <td><input class="input" list={listId} value={e.instructor} onChange={(x) => onChange({ instructor: (x.target as HTMLInputElement).value })} /></td>
+      <td style={{ minWidth: '180px' }}><PersonPicker instructors value={e.instructor} onChange={(v) => onChange({ instructor: v })} extra={listId === 'pl-eval' ? getData().settings.plEvaluators?.names ?? [] : []} /></td>
       <td><select class="input" value={e.status} onChange={(x) => onChange({ status: (x.target as HTMLSelectElement).value as PlEvent['status'] })}>{EV_STATUS.map(([v, l]) => <option value={v}>{l}</option>)}</select></td>
       <td><input class="input" value={e.comment} onChange={(x) => onChange({ comment: (x.target as HTMLInputElement).value })} /></td>
     </tr>
@@ -111,14 +133,14 @@ export function PlDetail({ t }: { t: Track }) {
   useStore()
   const T = th()
   const p = pipe(t)
-  const pr = plProgress(t.steps, T)
+  const pr = plProgress(lessonsOf(t), T)
   const set = (x: Partial<Track>) => update('tracks', t.id, x)
   const setP = (x: Partial<PlPipeline>) => set({ pl: { ...p, ...x } })
   const setStep = (k: number, x: Partial<Track['steps'][number]>) => set({ steps: t.steps.map((s, j) => (j === k ? { ...s, ...x } : s)) })
   const idx = PL_STAGES.findIndex((s) => s.id === p.stage)
   const advance = () => {
     const next = PL_STAGES[idx + 1]
-    if (!next || !confirmAction(`Passer ${t.person || 'ce pilote'} à l'étape « ${next.label} » ?${plCanAdvance(p, t.steps, T) ? '' : '\n\nAttention : l’étape en cours ne semble pas terminée d’après les informations saisies.'}`)) return
+    if (!next || !confirmAction(`Passer ${t.person || 'ce pilote'} à l'étape « ${next.label} » ?${plCanAdvance(p, lessonsOf(t), T) ? '' : '\n\nAttention : l’étape en cours ne semble pas terminée d’après les informations saisies.'}`)) return
     set({ pl: { ...p, stage: next.id } })
     toast(`Étape : ${next.label}`)
   }
@@ -135,46 +157,52 @@ export function PlDetail({ t }: { t: Track }) {
       <div class="col gap4">
         <section class="card">
           <Stepper stage={p.stage} />
-          <Notice tone={plCanAdvance(p, t.steps, T) ? 'green' : 'blue'} icon={plCanAdvance(p, t.steps, T) ? 'check' : 'info'}>{plNextAction(p, t.steps, T)}</Notice>
+          <Notice tone={plCanAdvance(p, lessonsOf(t), T) ? 'green' : 'blue'} icon={plCanAdvance(p, lessonsOf(t), T) ? 'check' : 'info'}>{plNextAction(p, lessonsOf(t), T)}</Notice>
           <div class="row wrap" style={{ marginTop: '10px' }}>
             {idx > 0 && <Btn kind="ghost" icon="back" onClick={back}>Étape précédente</Btn>}
             <span class="grow" />
-            {idx < PL_STAGES.length - 1 && <Btn kind={plCanAdvance(p, t.steps, T) ? 'primary' : undefined} icon="chevron" onClick={advance}>Passer à : {PL_STAGES[idx + 1].label}</Btn>}
+            {idx < PL_STAGES.length - 1 && <Btn kind={plCanAdvance(p, lessonsOf(t), T) ? 'primary' : undefined} icon="chevron" onClick={advance}>Passer à : {PL_STAGES[idx + 1].label}</Btn>}
           </div>
         </section>
         <Card>
           <div class="form">
-            <Field label="Pilote"><TextInput value={t.person} onInput={(v) => set({ person: v })} /></Field>
+            <Field label="Pilote (choisir dans Équipages)"><PersonPicker value={t.person} onChange={(v) => set({ person: v })} /></Field>
             <Field label="Date de début du PL"><TextInput type="date" value={t.startDate} onInput={(v) => set({ startDate: v || null })} /></Field>
-            <Field label="Instructeur PL"><input class="input" list="pl-instr" value={t.instructor} onChange={(e) => set({ instructor: (e.target as HTMLInputElement).value })} /></Field>
+            <Field label="Instructeur PL (★ d'abord)"><PersonPicker instructors value={t.instructor} onChange={(v) => set({ instructor: v })} /></Field>
             <Field label="Statut du suivi"><Select value={t.status} options={[['ACTIVE', 'En cours'], ['PAUSED', 'En pause'], ['FINISHED', 'Terminé'], ['CANCELLED', 'Annulé']]} onChange={(v) => set({ status: v ?? 'ACTIVE' })} /></Field>
           </div>
         </Card>
 
-        <Card title={`1 · Leçons PL — ${pr.lessons}/${T.lessons} leçons · ${pr.hours}/${T.hours} h`} icon="list">
-          <div class="pl-bars">
-            <div><span class="small">Leçons</span><div class="tr"><div style={{ width: `${Math.min(100, (pr.lessons / T.lessons) * 100)}%`, background: STAGE_COLOR.PL }} /></div><b>{pr.lessons}/{T.lessons}</b></div>
-            <div><span class="small">Heures</span><div class="tr"><div style={{ width: `${Math.min(100, (pr.hours / T.hours) * 100)}%`, background: '#22D3EE' }} /></div><b>{pr.hours}/{T.hours} h</b></div>
+        <Card title="1 · Leçons PL" icon="list">
+          <div class="simple-bars">
+            <div><span class="small">Séances</span><div class="tr"><div style={{ width: `${Math.min(100, (pr.lessons / T.lessons) * 100)}%`, background: STAGE_COLOR.PL }} /></div><b>{pr.lessons} / {T.lessons}</b></div>
+            <div><span class="small">Heures de vol</span><div class="tr"><div style={{ width: `${Math.min(100, (pr.hours / T.hours) * 100)}%`, background: '#22D3EE' }} /></div><b>{pr.hours} / {T.hours} h</b></div>
           </div>
-          {pr.reached && <Notice tone="green" icon="check">Seuil atteint ({pr.reason}) d'après les leçons saisies.</Notice>}
+          <div class="form" style={{ marginTop: '10px' }}>
+            <Field label="Séances PL effectuées"><Counter label="Séances" value={t.doneCount ?? t.steps.filter((x) => x.status === 'DONE').length} onChange={(v) => set({ doneCount: v, hoursDone: t.hoursDone ?? pr.hours })} /></Field>
+            <Field label="Heures de vol PL"><Counter label="Heures" step={0.5} value={t.hoursDone ?? pr.hours} onChange={(v) => set({ hoursDone: v, doneCount: t.doneCount ?? pr.lessons })} /></Field>
+          </div>
+          {pr.reached && <Notice tone="green" icon="check">Seuil atteint ({pr.reason}) d'après les chiffres saisis.</Notice>}
+          <details style={{ marginTop: '10px' }}><summary class="small muted">Détail leçon par leçon (facultatif)</summary>
           <div class="table-wrap" style={{ marginTop: '10px', maxHeight: '420px' }}><table class="table">
             <thead><tr><th>N°</th><th>Date</th><th>Instructeur</th><th>Heures</th><th>Statut</th><th>Commentaire</th></tr></thead>
             <tbody>{t.steps.map((s, k) => (
               <tr>
                 <td><b>{s.n}</b></td>
                 <td><input class="input" type="date" value={s.date ?? ''} onChange={(e) => { const v = (e.target as HTMLInputElement).value || null; setStep(k, { date: v, status: s.status === 'TODO' && v ? 'PLANNED' : s.status }) }} /></td>
-                <td><input class="input" list="pl-instr" value={s.instructor} onChange={(e) => setStep(k, { instructor: (e.target as HTMLInputElement).value })} /></td>
+                <td><input class="input" value={s.instructor} onChange={(e) => setStep(k, { instructor: (e.target as HTMLInputElement).value })} /></td>
                 <td><input class="input" type="number" step="0.1" min="0" style={{ width: '80px' }} value={s.hours ?? ''} onChange={(e) => setStep(k, { hours: (e.target as HTMLInputElement).value === '' ? null : Number((e.target as HTMLInputElement).value) })} /></td>
                 <td><select class="input" value={s.status} onChange={(e) => setStep(k, { status: (e.target as HTMLSelectElement).value as typeof s.status })}>{EV_STATUS.map(([v, l]) => <option value={v}>{l}</option>)}</select></td>
                 <td><input class="input" value={s.comment} onChange={(e) => setStep(k, { comment: (e.target as HTMLInputElement).value })} /></td>
               </tr>
             ))}</tbody>
           </table></div>
-          <div style={{ marginTop: '8px' }}><Btn icon="plus" kind="ghost" onClick={addLesson}>Ajouter une leçon</Btn></div>
+          <p class="xs muted">Si vous renseignez les compteurs ci-dessus, ce sont eux qui comptent.</p>
+          <Btn icon="plus" kind="ghost" onClick={addLesson}>Ajouter une leçon</Btn></details>
         </Card>
 
         <Card title="2 · Check-nav & vol local" icon="route">
-          <Field label="Instructeur désigné par la NAC"><input class="input" list="pl-instr" value={p.nacInstructor} onChange={(e) => setP({ nacInstructor: (e.target as HTMLInputElement).value })} /></Field>
+          <Field label="Instructeur désigné par la NAC (★ d'abord)"><PersonPicker instructors value={p.nacInstructor} onChange={(v) => setP({ nacInstructor: v })} /></Field>
           <div class="table-wrap" style={{ marginTop: '10px' }}><table class="table">
             <thead><tr><th></th><th>Date</th><th>Instructeur</th><th>Statut</th><th>Commentaire</th></tr></thead>
             <tbody>

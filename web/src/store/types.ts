@@ -249,6 +249,9 @@ export interface Track extends Base {
   difficulties: string
   bilan: string
   status: 'ACTIVE' | 'PAUSED' | 'FINISHED' | 'CANCELLED'
+  /** Suivi simplifié : nombre de séances / étapes effectuées et heures (saisis directement). */
+  doneCount?: number | null
+  hoursDone?: number | null
   /** Parcours PL (check-nav, vols d'évaluation, collège, sortie) — instruction PL uniquement. */
   pl?: PlPipeline
 }

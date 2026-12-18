@@ -777,3 +777,18 @@ button.ck-wx-code:hover { background: rgba(59,156,255,.4); }
 .phx-tile::after { width: 16px; height: 12px; right: 5px; bottom: 5px; }
 .phx-tile .lb { padding: 0 14px; }
 @media (max-height: 740px) { .phx-hero { aspect-ratio: 730 / 430; } .phx-tile .lb { font-size: .6rem; } .phx-img { height: 34px; width: 64px; } .phx-console { aspect-ratio: 730 / 260; } }
+/* Sélecteur de pilote (suggestions depuis Équipages) */
+.pp { position: relative; }
+.pp-list { position: absolute; z-index: 60; left: 0; right: 0; top: calc(100% + 4px); max-height: 300px; overflow-y: auto; border-radius: 12px; background: #0F1D36; border: 1px solid rgba(90,160,255,.55); box-shadow: 0 12px 30px rgba(0,0,0,.5); }
+.pp-list button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; width: 100%; padding: 10px 12px; border-bottom: 1px solid rgba(90,160,255,.15); color: #EAF2FF; }
+.pp-list button:hover, .pp-list button:focus { background: rgba(59,156,255,.18); }
+.pp-list small { color: #9FB2CC; font-size: .75rem; }
+.star-btn { all: unset; cursor: pointer; font-size: 1.35rem; line-height: 1; padding: 2px 6px; color: #64748B; }
+.star-btn.on { color: #FFC14D; text-shadow: 0 0 8px rgba(255,193,77,.7); }
+.stepper { display: grid; grid-template-columns: 48px 1fr 48px; gap: 8px; align-items: center; }
+.stepper button { all: unset; cursor: pointer; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 1.4rem; font-weight: 700; color: #fff; background: rgba(59,156,255,.22); border: 1px solid rgba(59,156,255,.55); }
+.stepper input { text-align: center; font-size: 1.2rem; font-weight: 700; }
+.simple-bars > div { display: grid; grid-template-columns: 90px 1fr auto; gap: 10px; align-items: center; padding: 6px 0; }
+.simple-bars .tr { height: 14px; border-radius: 7px; background: rgba(120,150,190,.22); overflow: hidden; }
+.simple-bars .tr div { height: 100%; border-radius: 7px; }
+.simple-bars b { font-size: 1.05rem; }

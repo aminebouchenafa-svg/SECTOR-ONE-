@@ -1,3 +1,5 @@
+import { PersonPicker } from '../PersonPicker'
+import { Counter } from './PL'
 import { PL_STAGES } from '../../core/pl'
 import { PlDetail, PlTracks } from './PL'
 import { useEffect, useState } from 'preact/hooks'
@@ -598,13 +600,13 @@ export function Tracks({ type }: { type: TrackType }) {
       <div class="page-head"><h1>{title}</h1><div class="row"><Seg value={st} options={[['ACTIVE', 'En cours'], ['all', 'Tous']]} onChange={setSt} /><Btn kind="primary" icon="plus" onClick={add}>Nouveau suivi</Btn></div></div>
       
       {items.length ? <div class="grid">{items.map((t) => {
-        const done = t.steps.filter((s) => s.status === 'DONE').length
+        const done = t.doneCount ?? t.steps.filter((s) => s.status === 'DONE').length
         const next = t.steps.find((s) => s.status === 'PLANNED')
         return (
           <Card onClick={() => navigate(`/suivi/${type.toLowerCase()}/${t.id}`)}>
             <div class="row between"><strong><Icon name={icon} size={16} /> {t.person || 'Pilote non renseigné'}</strong><DemoBadge on={t.isDemo} /></div>
             <div class="small muted" style={{ margin: '4px 0 10px' }}>{t.program || 'Programme non renseigné'}{t.instructor ? ` · ${t.instructor}` : ''}</div>
-            <Progress value={done} total={t.total} label={`${unit}s effectué${unit === 'étape' ? 'e' : ''}s`} />
+            <Progress value={done} total={t.total} label={`${type === 'LINE' ? 'étapes effectuées' : `${unit}s effectué${unit === 'étape' ? 'e' : ''}s`}${t.hoursDone ? ` · ${t.hoursDone} h de vol` : ''}`} />
             <div class="row" style={{ gap: '4px', marginTop: '8px' }}>{t.steps.map((s) => <span title={`${unit} ${s.n} : ${STEP_STATUS[s.status][0]}`} style={{ width: '22px', height: '22px', borderRadius: '6px', display: 'grid', placeItems: 'center', fontSize: '.7rem', background: `color-mix(in srgb, var(--${STEP_STATUS[s.status][1] === 'grey' ? 'grey' : STEP_STATUS[s.status][1]}) 20%, transparent)` }}>{STEP_STATUS[s.status][2]}</span>)}</div>
             {next && <div class="xs muted" style={{ marginTop: '6px' }}>Prochain : {unit} {next.n}{next.date ? ` le ${frShort(next.date)}` : ''}</div>}
             {t.status !== 'ACTIVE' && <Badge tone="grey">{t.status === 'FINISHED' ? 'Suivi terminé' : t.status === 'PAUSED' ? 'En pause' : 'Annulé'}</Badge>}
@@ -626,6 +628,22 @@ export function TrackDetail({ id }: { id: string }) {
   const setStep = (k: number, p: Partial<Track['steps'][number]>) => set({ steps: t.steps.map((s, j) => (j === k ? { ...s, ...p } : s)) })
   const resize = (n: number) => { if (n < 1 || n > 40) return; set({ total: n, steps: n > t.steps.length ? [...t.steps, ...Array.from({ length: n - t.steps.length }, (_, k) => ({ n: t.steps.length + k + 1, date: null, instructor: '', status: 'TODO' as const, comment: '' }))] : t.steps.slice(0, n) }) }
   const done = t.steps.filter((s) => s.status === 'DONE').length
+  const stepsCard = (
+<Card title={`${unit[0].toUpperCase() + unit.slice(1)}s`} icon="list">
+          <div class="table-wrap"><table class="table">
+            <thead><tr><th>N°</th><th>Date</th><th>Instructeur / évaluateur</th><th>Statut</th><th>Commentaires</th></tr></thead>
+            <tbody>{t.steps.map((s, k) => (
+              <tr>
+                <td><strong>{s.n}</strong></td>
+                <td><input class="input" type="date" value={s.date ?? ''} onChange={(e) => setStep(k, { date: (e.target as HTMLInputElement).value || null, status: s.status === 'TODO' && (e.target as HTMLInputElement).value ? 'PLANNED' : s.status })} /></td>
+                <td><input class="input" value={s.instructor} onChange={(e) => setStep(k, { instructor: (e.target as HTMLInputElement).value })} /></td>
+                <td><select class="input" value={s.status} onChange={(e) => setStep(k, { status: (e.target as HTMLSelectElement).value as typeof s.status })}>{Object.entries(STEP_STATUS).map(([v, [l]]) => <option value={v}>{l}</option>)}</select></td>
+                <td><input class="input" value={s.comment} onChange={(e) => setStep(k, { comment: (e.target as HTMLInputElement).value })} /></td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        </Card>
+  )
   return (
     <div class="page" style={{ maxWidth: '1000px' }}>
       <div class="page-head"><div class="row"><Btn icon="back" kind="ghost" title="Retour" onClick={() => history.back()} /><h1>{t.person || 'Nouveau suivi'}</h1><DemoBadge on={t.isDemo} /></div><span class="small muted"><Icon name={icon} size={16} /> {title}</span></div>
@@ -649,29 +667,28 @@ export function TrackDetail({ id }: { id: string }) {
         </div>
         <Card>
           <div class="form">
-            <Field label="Pilote concerné"><TextInput value={t.person} onInput={(v) => set({ person: v })} /></Field>
+            <Field label="Pilote concerné (choisir dans Équipages)"><PersonPicker value={t.person} onChange={(v) => set({ person: v })} /></Field>
             <Field label="Programme applicable"><TextInput value={t.program} onInput={(v) => set({ program: v })} /></Field>
             <Field label="Date de début"><TextInput type="date" value={t.startDate} onInput={(v) => set({ startDate: v || null })} /></Field>
-            <Field label="Instructeur"><TextInput value={t.instructor} onInput={(v) => set({ instructor: v })} /></Field>
+            <Field label="Instructeur (★ d'abord)"><PersonPicker instructors value={t.instructor} onChange={(v) => set({ instructor: v })} /></Field>
             <Field label={`Nombre de ${unit}s requis (selon le programme)`}><TextInput type="number" min={1} max={40} value={t.total} onInput={(v) => resize(Number(v))} /></Field>
             <Field label="Statut du suivi"><Select value={t.status} options={[['ACTIVE', 'En cours'], ['PAUSED', 'En pause'], ['FINISHED', 'Suivi terminé'], ['CANCELLED', 'Annulé']]} onChange={(v) => set({ status: v ?? 'ACTIVE' })} /></Field>
           </div>
           <div style={{ marginTop: '14px' }}><Progress value={done} total={t.total} label="Progression déclarée" /></div>
         </Card>
-        <Card title={`${unit[0].toUpperCase() + unit.slice(1)}s`} icon="list">
-          <div class="table-wrap"><table class="table">
-            <thead><tr><th>N°</th><th>Date</th><th>Instructeur / évaluateur</th><th>Statut</th><th>Commentaires</th></tr></thead>
-            <tbody>{t.steps.map((s, k) => (
-              <tr>
-                <td><strong>{s.n}</strong></td>
-                <td><input class="input" type="date" value={s.date ?? ''} onChange={(e) => setStep(k, { date: (e.target as HTMLInputElement).value || null, status: s.status === 'TODO' && (e.target as HTMLInputElement).value ? 'PLANNED' : s.status })} /></td>
-                <td><input class="input" value={s.instructor} onChange={(e) => setStep(k, { instructor: (e.target as HTMLInputElement).value })} /></td>
-                <td><select class="input" value={s.status} onChange={(e) => setStep(k, { status: (e.target as HTMLSelectElement).value as typeof s.status })}>{Object.entries(STEP_STATUS).map(([v, [l]]) => <option value={v}>{l}</option>)}</select></td>
-                <td><input class="input" value={s.comment} onChange={(e) => setStep(k, { comment: (e.target as HTMLInputElement).value })} /></td>
-              </tr>
-            ))}</tbody>
-          </table></div>
-        </Card>
+        {t.type === 'LINE' && (
+          <Card title="Instruction en ligne" icon="route">
+            <div class="simple-bars">
+              <div><span class="small">Étapes</span><div class="tr"><div style={{ width: `${Math.min(100, ((t.doneCount ?? done) / Math.max(1, t.total)) * 100)}%`, background: '#3B9CFF' }} /></div><b>{t.doneCount ?? done} / {t.total}</b></div>
+              <div><span class="small">Heures de vol</span><div class="tr"><div style={{ width: `${Math.min(100, ((t.hoursDone ?? 0) / Math.max(1, (t.total || 1) * 2)) * 100)}%`, background: '#22D3EE' }} /></div><b>{t.hoursDone ?? 0} h</b></div>
+            </div>
+            <div class="form" style={{ marginTop: '10px' }}>
+              <Field label="Étapes effectuées"><Counter label="Étapes" value={t.doneCount ?? done} onChange={(v) => set({ doneCount: v })} /></Field>
+              <Field label="Heures de vol"><Counter label="Heures" step={0.5} value={t.hoursDone ?? 0} onChange={(v) => set({ hoursDone: v })} /></Field>
+            </div>
+          </Card>
+        )}
+        {t.type === 'LINE' ? <details><summary class="small muted">Détail vol par vol (facultatif)</summary>{stepsCard}</details> : stepsCard}
         <div class="grid">
           <Card title="Difficultés signalées" icon="alert"><TextArea value={t.difficulties} onInput={(v) => set({ difficulties: v })} rows={4} /></Card>
           <Card title="Bilan" icon="note"><TextArea value={t.bilan} onInput={(v) => set({ bilan: v })} rows={4} /></Card>
@@ -785,8 +802,9 @@ export function People() {
       <Card>{people.length ? <div class="list">{people.slice(0, shown).map((p) => {
         const st = pilotStatus(p, t)
         return <Row icon="person" onClick={() => navigate(`/personnel/${p.id}`)} title={<>{p.lastName} {p.firstName} <DemoBadge on={p.isDemo} /></>}
-          subtitle={<><button class="rank-toggle" style={{ '--c': rk(p) === 'CDB' ? '#FF9A1F' : rk(p) === 'OPL' ? '#3B9CFF' : '#94A3B8' } as JSX.CSSProperties} title="Toucher pour passer CDB ↔ OPL" aria-label={`Fonction ${rk(p) || 'non renseignée'} : toucher pour changer`} onClick={(e) => { e.stopPropagation(); const to = rk(p) === 'CDB' ? 'OPL' : 'CDB'; update('people', p.id, { rank: to }, `${p.lastName} : ${rk(p) || '—'} → ${to}`) }}>{rk(p) || 'CDB / OPL ?'} ⇄</button>{p.employeeNumber && <span>{p.employeeNumber}</span>}{p.base && <span>{p.base}</span>}
-            {p.instructor?.length ? <Badge tone="green" icon="★">{p.instructor.join(', ')}</Badge> : null}
+          subtitle={<><button class={`star-btn ${p.instructor?.length ? 'on' : ''}`} aria-pressed={!!p.instructor?.length} title={p.instructor?.length ? 'Instructeur (toucher pour retirer)' : 'Toucher pour marquer comme instructeur'} aria-label={p.instructor?.length ? `${p.lastName} : instructeur, toucher pour retirer` : `${p.lastName} : marquer comme instructeur`}
+              onClick={(e) => { e.stopPropagation(); update('people', p.id, { instructor: p.instructor?.length ? [] : ['Instructeur'] }, `${p.lastName} : ${p.instructor?.length ? 'n’est plus instructeur' : 'instructeur ★'}`) }}>{p.instructor?.length ? '★' : '☆'}</button><button class="rank-toggle" style={{ '--c': rk(p) === 'CDB' ? '#FF9A1F' : rk(p) === 'OPL' ? '#3B9CFF' : '#94A3B8' } as JSX.CSSProperties} title="Toucher pour passer CDB ↔ OPL" aria-label={`Fonction ${rk(p) || 'non renseignée'} : toucher pour changer`} onClick={(e) => { e.stopPropagation(); const to = rk(p) === 'CDB' ? 'OPL' : 'CDB'; update('people', p.id, { rank: to }, `${p.lastName} : ${rk(p) || '—'} → ${to}`) }}>{rk(p) || 'CDB / OPL ?'} ⇄</button>{p.employeeNumber && <span>{p.employeeNumber}</span>}{p.base && <span>{p.base}</span>}
+            {p.instructor?.some((x) => x !== 'Instructeur') ? <Badge tone="green">{p.instructor.filter((x) => x !== 'Instructeur').join(', ')}</Badge> : null}
             {p.cbta && <Badge tone="violet">CBTA</Badge>}
             {st.lc && <Badge tone={LINE_CHECK_STATUS[st.lc.status].tone} icon={LINE_CHECK_STATUS[st.lc.status].icon}>LC : {LINE_CHECK_STATUS[st.lc.status].label}</Badge>}
             {st.nextSim && <Badge tone="blue" icon="◷">Simu {shortD(st.nextSim.date)}</Badge>}
