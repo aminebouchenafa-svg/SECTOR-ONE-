@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 1.14.1 — Diagnostic des erreurs
+- Toute erreur JavaScript est affichée à l'écran (message « ⚠ Erreur : … ») au lieu d'un écran qui ne répond plus ; un écran en erreur affiche un cadre explicatif avec « Revenir à l'accueil » / « Réessayer ». Rien n'est envoyé : le message sert à la capture d'écran pour correction.
+
 ## 1.14.0 — Accueil iPhone « cockpit »
 - Nouvel accueil iPhone d'après le modèle fourni : bandeau cockpit avec le logo et l'avion sur la piste, 4 compteurs (priorités, tâches, en attente, alertes), grille de 9 modules (Simulateur, Permutations, Équipages, Tâches, Documentation, Suivi & évaluations, Rapports, Mon programme, Paramètres), grand micro au pupitre. « Ma prochaine activité » s'affiche sous les compteurs quand un programme est importé.
 - L'interface iPad / PC n'est pas modifiée. Les autres écrans iPhone gardent la barre du bas.

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { hasVault, isUnlocked, lock, useStore, getData, mutate } from '../store/store'
 import { LockScreen } from './Lock'
+import { ErrorBoundary } from './ErrorBoundary'
 import { Toasts, LOGO, Btn, toast } from './kit'
 import { Icon } from './icons'
 import { navigate, useRoute, type Route } from './router'
@@ -107,7 +108,7 @@ function Unlocked({ onLock }: { onLock: () => void }) {
 
   return (
     <>
-      {wide ? <CockpitShell route={route} onLock={onLock}><Screen route={route} /></CockpitShell> : <PhoneShell route={route} onLock={onLock} />}
+      {wide ? <CockpitShell route={route} onLock={onLock}><ErrorBoundary resetKey={route.path + route.query}><Screen route={route} /></ErrorBoundary></CockpitShell> : <PhoneShell route={route} onLock={onLock} />}
       <SheetHost />
     </>
   )
@@ -118,7 +119,7 @@ function Unlocked({ onLock }: { onLock: () => void }) {
 function PhoneShell({ route }: { route: Route; onLock: () => void }) {
   return (
     <div class={`ph ${route.path === '/' ? 'ph-home' : ''}`}>
-      <Screen route={route} />
+      <ErrorBoundary resetKey={route.path + route.query}><Screen route={route} /></ErrorBoundary>
       {route.path !== '/' && <PhoneBar route={route} />}
     </div>
   )

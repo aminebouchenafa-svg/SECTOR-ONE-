@@ -52,3 +52,9 @@ async function precache() {
   if (!import.meta.env.PROD || !navigator.onLine || !('serviceWorker' in navigator)) return
   try { const reg = await navigator.serviceWorker.ready; reg.active?.postMessage({ type: 'precache' }) } catch { /* sans effet */ }
 }
+
+// Toute erreur JavaScript (bouton, chargement…) est affichée au lieu d'échouer en silence. Rien n'est envoyé.
+import { toast as showToast } from './ui/kit'
+const report = (m: string) => { try { showToast(`⚠ Erreur : ${m.slice(0, 180)}`) } catch { /* ignore */ } }
+addEventListener('error', (e) => report(`${e.message} (${(e.filename ?? '').split('/').pop()}:${e.lineno})`))
+addEventListener('unhandledrejection', (e) => report(String((e.reason as Error)?.message ?? e.reason)))
