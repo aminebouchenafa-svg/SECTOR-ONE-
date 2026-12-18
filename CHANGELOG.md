@@ -10,6 +10,7 @@
 - Carte « Ma prochaine activité » sur l'accueil iPad / PC et iPhone, avec l'heure de présentation.
 - Tests : 9 nouveaux tests sur données fictives (69 au total).
 - iPhone : « Mon programme (AIMS) » ajouté au menu « Tous les modules » et sur l'accueil ; aperçu d'import en liste compacte.
+- iPhone : raccourcis Mon programme / Simulateur / Line Checks / Équipages en haut de l'onglet Dossiers ; lien vers le module (avec import) dans les catégories Simulateur, Line Checks, PL, évaluations, en ligne, cours au sol ; bouton « Importer » libellé dans Simulateur.
 
 ## 1.13.0 — Parcours PL, instructeurs et CBTA
 - Instruction PL : parcours complet Leçons PL (25 leçons ou 100 heures, seuils modifiables) → Check-nav & vol local (instructeur désigné par la NAC) → 5 vols d'évaluation (évaluateurs de l'année) → Collège → Sortie du secteur (QT ATR ou Direct Entry NG). Prochaine action suggérée ; chaque passage d'étape est validé par l'utilisateur.

@@ -18,6 +18,12 @@ import type { Task, TrainingCase } from '../../store/types'
 
 // --- Dossiers -------------------------------------------------------------------------------------
 
+const MODULE_OF: Record<string, [string, string]> = {
+  SIMULATEUR: ['Ouvrir le module Simulateur (planning, import)', '/simulateur'], LINE_CHECKS: ['Ouvrir le module Line Checks (tableau, import)', '/line-checks'],
+  INSTRUCTION_PL: ['Ouvrir le suivi Instruction PL', '/suivi/pl'], INSTRUCTION_LIGNE: ['Ouvrir le suivi Instruction en ligne', '/suivi/line'],
+  VOLS_EVALUATION: ["Ouvrir le suivi Vols d'évaluation", '/suivi/eval'], COURS_SOL: ['Ouvrir le module Cours au sol', '/cours-sol']
+}
+
 export function CaseList({ route }: { route: Route }) {
   useStore()
   const cat = route.query.get('cat')
@@ -43,6 +49,8 @@ export function CaseList({ route }: { route: Route }) {
       </div>
       {!cat && <div class="row wrap" style={{ marginBottom: '12px' }}>{getData().categories.filter((c) => c.active !== false).map((c) => <CategoryChip code={c.code} onClick={() => navigate(`/dossiers?cat=${c.code}`)} />)}</div>}
       {cat && <div style={{ marginBottom: '12px' }}><Btn sm kind="ghost" icon="back" onClick={() => navigate('/dossiers')}>Toutes les catégories</Btn></div>}
+      {cat && MODULE_OF[cat] && <button class="card clickable" style={{ width: '100%', boxSizing: 'border-box', marginBottom: '12px', display: 'grid', gridTemplateColumns: '24px 1fr 18px', gap: '12px', alignItems: 'center', textAlign: 'left', borderLeft: `5px solid ${def?.color ?? 'var(--accent)'}` }} onClick={() => navigate(MODULE_OF[cat][1])}>
+        <Icon name="upload" size={22} /><span style={{ minWidth: 0 }}><b>{MODULE_OF[cat][0]}</b><div class="small muted">Ici : vos dossiers. Le module contient le planning, les tableaux et le bouton « Importer ».</div></span><Icon name="chevron" size={18} /></button>}
       <Card>
         {items.length ? <div class="list">{items.map((c) => (
           <Row icon="folder" color={category(c.category)?.color} onClick={() => navigate(`/dossiers/${c.id}`)} title={<>{c.title} <DemoBadge on={c.isDemo} /></>}

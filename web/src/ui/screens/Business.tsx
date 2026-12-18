@@ -56,7 +56,7 @@ export function Simulator({ route }: { route: Route }) {
       {phone && <div class="ph-hero-img" style={{ backgroundImage: `url(${cockpitImg})` }} aria-hidden="true" />}
       {phone && (
         <>
-          <div class="row between" style={{ margin: '-8px 0 12px', position: 'relative' }}><h1>Simulateur</h1><span class="row" style={{ gap: '4px' }}><button class="btn ghost icon" aria-label="Importer le planning" onClick={() => pickTable((sh) => setImp({ entries: sh.flatMap((x) => parseSimPlanningRows(x.rows, today())), legend: new Map(sh.flatMap((x) => [...parsePeqLegend(x.rows, today())])) }))}><Icon name="upload" /></button><button class="btn ghost icon" aria-label="Nouvelle séance" onClick={() => setEdit('new')}><Icon name="plus" /></button></span></div>
+          <div class="row between" style={{ margin: '-8px 0 12px', position: 'relative' }}><h1>Simulateur</h1><span class="row" style={{ gap: '4px' }}><button class="btn ghost sm" aria-label="Importer le planning" onClick={() => pickTable((sh) => setImp({ entries: sh.flatMap((x) => parseSimPlanningRows(x.rows, today())), legend: new Map(sh.flatMap((x) => [...parsePeqLegend(x.rows, today())])) }))}><Icon name="upload" /> Importer</button><button class="btn ghost icon" aria-label="Nouvelle séance" onClick={() => setEdit('new')}><Icon name="plus" /></button></span></div>
           <div class="seg" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', marginBottom: '14px' }}>
             {([['cards', 'Séances'], ['swaps', 'Permutations'], ['qt', 'Suivi']] as const).map(([k, l]) => <button class={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>)}
           </div>

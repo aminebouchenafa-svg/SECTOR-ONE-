@@ -102,7 +102,9 @@ export function PhoneDossiers() {
   const cats = getData().categories.filter((c) => c.active !== false)
   return (
     <div class="page">
-      <div class="row between" style={{ marginBottom: '14px' }}><h1>Dossiers</h1><button class="btn ghost icon" aria-label="Nouveau dossier" onClick={() => openSheet({ type: 'case' })}><Icon name="plus" /></button></div>
+      <div class="row between" style={{ marginBottom: '10px' }}><h1>Dossiers</h1><button class="btn ghost icon" aria-label="Nouveau dossier" onClick={() => openSheet({ type: 'case' })}><Icon name="plus" /></button></div>
+      <div class="ph-mods">{([['Mon programme', 'calendar', '/programme', '#3B9CFF'], ['Simulateur', 'gauge', '/simulateur', '#A970FF'], ['Line Checks', 'seal', '/line-checks', '#22C55E'], ['Équipages', 'people', '/personnel', '#FF9A1F']] as const).map(([l, ic, r, c]) => (
+        <button onClick={() => navigate(r)} style={{ '--c': c } as JSX.CSSProperties}><span class="ph-icon"><Icon name={ic} /></span><span>{l}</span></button>))}</div>
       <div class="seg" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', marginBottom: '14px' }} role="radiogroup">
         {([['all', 'Tous'], ['open', 'Actifs'], ['waiting', 'En attente']] as const).map(([k, l]) => <button class={f === k ? 'on' : ''} role="radio" aria-checked={f === k} onClick={() => setF(k)}>{l}</button>)}
       </div>
