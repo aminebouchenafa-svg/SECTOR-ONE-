@@ -6,6 +6,7 @@ export interface Section { id: string; label: string; icon: string; route: strin
 
 export const SECTIONS: Section[] = [
   { id: 'dashboard', label: 'Tableau de bord', icon: 'home', route: '/', group: 'Pilotage', key: '1' },
+  { id: 'roster', label: 'Mon programme (AIMS)', icon: 'calendar', route: '/programme', group: 'Pilotage' },
   { id: 'inbox', label: 'Boîte de réception', icon: 'inbox', route: '/boite', group: 'Pilotage', key: '2' },
   { id: 'memos', label: 'Mémos vocaux', icon: 'mic', route: '/memos', group: 'Pilotage' },
   { id: 'notes', label: 'Notes', icon: 'note', route: '/notes', group: 'Pilotage' },

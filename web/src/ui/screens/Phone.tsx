@@ -60,6 +60,11 @@ export function PhoneHome() {
         <Tile icon="calendarDots" l="Échéances" n={deadlines} go="/agenda" c="#FFC857" />
         <Tile icon="reply" l="Relances" n={waitingFollowUps().length} go="/relances" c="#E879F9" />
       </div>
+      {!myNext && <button class="ph-act" onClick={() => navigate('/programme')}>
+        <span class="ph-icon" style={{ '--c': '#3B9CFF' } as JSX.CSSProperties}><Icon name="calendar" /></span>
+        <span style={{ minWidth: 0 }}><b style={{ display: 'block' }}>Mon programme (AIMS)</b><div class="s">Importer le PDF eCrew ou lire Google Agenda</div></span>
+        <Icon name="chevron" />
+      </button>}
       {myNext && <>
         <div class="ph-sec"><span>Ma prochaine activité</span><button class="btn ghost sm" onClick={() => navigate('/programme')}>Programme</button></div>
         <button class="ph-act" style={{ borderColor: DUTY_KIND[myNext.kind].color }} onClick={() => navigate(`/programme?d=${myNext.day}`)}>

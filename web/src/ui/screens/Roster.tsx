@@ -276,7 +276,13 @@ function ImportPreview({ plan, onClose }: { plan: { source: RosterSource; change
       <p class="small muted">Vérifiez avant d'appliquer. Rien n'est modifié sans votre validation ; vos notes sont conservées.{plan.source === 'GCAL' ? ' L’agenda n’exporte jamais les jours passés : ils ne sont jamais supprimés.' : ''}</p>
       <div class="row wrap" style={{ margin: '8px 0' }}>{(['ADD', 'CHANGE', 'REMOVE', 'SAME'] as const).map((k) => <Badge tone={KIND_LABEL[k][1]}>{KIND_LABEL[k][0]} : {plan.changes.filter((c) => c.kind === k).length}</Badge>)}{unknown > 0 && <Badge tone="orange">À classer : {unknown}</Badge>}</div>
       {(plan.notes ?? []).map((n) => <Notice tone="orange" icon="alert">{n}</Notice>)}
-      {active.length ? <div class="table-wrap" style={{ maxHeight: '46dvh' }}><table class="table">
+      {active.length && innerWidth < 700 ? <div class="col" style={{ maxHeight: '46dvh', overflowY: 'auto', gap: '6px' }}>{plan.changes.map((c, i) => c.kind === 'SAME' ? null : (
+        <label class="card flat row" style={{ padding: '8px 10px', gap: '10px', alignItems: 'flex-start' }}>
+          <input type="checkbox" checked={sel.has(i)} onChange={() => toggle(i)} style={{ marginTop: '4px' }} />
+          <span style={{ minWidth: 0 }}><b class="small">{frShort((c.incoming ?? c.existing)!.day)}</b> <Badge tone={KIND_LABEL[c.kind][1]}>{KIND_LABEL[c.kind][0]}</Badge>{c.incoming?.kind === 'UNKNOWN' && <> <Badge tone="orange">À classer</Badge></>}
+            {c.existing && <div class="xs muted">Enregistré : {short(c.existing)}</div>}{c.incoming && <div class="small">{c.kind === 'CHANGE' ? 'Nouveau : ' : ''}{short(c.incoming)}</div>}{c.diff.length > 0 && <div class="xs muted">{c.diff.join(', ')}</div>}</span>
+        </label>))}</div>
+      : active.length ? <div class="table-wrap" style={{ maxHeight: '46dvh' }}><table class="table">
         <thead><tr><th></th><th>Jour</th><th>Modification</th><th>Enregistré</th><th>Nouveau ({plan.source === 'PDF' ? 'PDF' : 'agenda'})</th></tr></thead>
         <tbody>{plan.changes.map((c, i) => c.kind === 'SAME' ? null : (
           <tr><td><input type="checkbox" checked={sel.has(i)} onChange={() => toggle(i)} aria-label="Appliquer" /></td>
