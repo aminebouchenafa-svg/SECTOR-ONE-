@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 1.14.0 — Accueil iPhone « cockpit »
+- Nouvel accueil iPhone d'après le modèle fourni : bandeau cockpit avec le logo et l'avion sur la piste, 4 compteurs (priorités, tâches, en attente, alertes), grille de 9 modules (Simulateur, Permutations, Équipages, Tâches, Documentation, Suivi & évaluations, Rapports, Mon programme, Paramètres), grand micro au pupitre. « Ma prochaine activité » s'affiche sous les compteurs quand un programme est importé.
+- L'interface iPad / PC n'est pas modifiée. Les autres écrans iPhone gardent la barre du bas.
+
 ## 1.13.2 — Performances avec un gros effectif
 - Équipages et fiches pilotes : calculs mis en cache tant que les données ne changent pas (rapprochement des noms, état de chaque pilote, détection des doublons) ; liste affichée par 100. Mesure avec 570 pilotes, 300 Line Checks et 450 séances, processeur ralenti 4× : liste 6,4 s → 0,9 s ; fiche 0,3 s ; « Modifier » 0,1 s.
 

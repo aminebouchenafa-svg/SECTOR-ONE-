@@ -117,9 +117,9 @@ function Unlocked({ onLock }: { onLock: () => void }) {
 
 function PhoneShell({ route }: { route: Route; onLock: () => void }) {
   return (
-    <div class="ph">
+    <div class={`ph ${route.path === '/' ? 'ph-home' : ''}`}>
       <Screen route={route} />
-      <PhoneBar route={route} />
+      {route.path !== '/' && <PhoneBar route={route} />}
     </div>
   )
 }

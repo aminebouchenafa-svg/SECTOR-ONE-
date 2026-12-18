@@ -1,3 +1,6 @@
+import heroImg from '../../assets/ph/hero.jpg'
+import simImg from '../../assets/ph/sim.jpg'
+import consoleImg from '../../assets/ph/console.jpg'
 import { nextRosterDuty, algerTime, utcInstant } from './Roster'
 import { DUTY_KIND } from '../../core/roster'
 import { sessionColor } from '../colors'
@@ -8,7 +11,7 @@ import { navigate, type Route } from '../router'
 import { getData, list, useStore } from '../../store/store'
 import { addDays, frLong, parseDay, weekday, MONTHS_DISPLAY, type ISODay } from '../../core/dates'
 import { isOpenCase, isOpenTask, isWaitingCase } from '../../core/model'
-import { dashboardStats, nextActivity, priorities, waitingFollowUps } from '../../services/insights'
+import { briefingLines, dashboardStats, nextActivity, priorities, waitingFollowUps } from '../../services/insights'
 import { today, Empty, category } from '../kit'
 import { Epaulette } from '../Epaulette'
 import { openSheet } from '../sheets'
@@ -32,58 +35,75 @@ export function PhoneBar({ route }: { route: Route }) {
   )
 }
 
+/** Accueil iPhone : reproduction du modèle fourni (bandeau cockpit, compteurs, grille de modules, micro).
+ *  Tous les chiffres sont calculés à partir des données enregistrées. */
 export function PhoneHome() {
-  const d = useStore()
+  useStore()
   const t = today()
-  const st = dashboardStats(t)
-  const next = nextActivity(t)
   const prios = priorities(t, 50)
+  const waiting = waitingFollowUps().length + list('cases').filter((c) => isWaitingCase(c.status)).length
+  const alerts = briefingLines(t).filter((a) => a.tone === 'red' || a.tone === 'orange').length
   const myNext = nextRosterDuty()
-  const deadlines = list('tasks').filter((x) => isOpenTask(x.status) && x.dueDate && x.dueDate >= t && x.dueDate <= addDays(t, 7)).length
-    + list('cases').filter((c) => isOpenCase(c.status) && c.dueDate && c.dueDate >= t && c.dueDate <= addDays(t, 7)).length
+  const st = dashboardStats(t)
+  const counters: [JSX.Element, number, string, string, string][] = [
+    [<Icon name="calendarDots" />, prios.length, '#FF9A1F', '/briefing', 'Priorités du jour'],
+    [<Icon name="check" />, st.tasks, '#3B9CFF', '/taches', 'Tâches ouvertes'],
+    [<Hourglass />, waiting, '#FFB020', '/relances', 'En attente de réponse'],
+    [<Icon name="bell" />, alerts, '#FF4D5E', '/briefing', 'Alertes']
+  ]
+  const tiles: [JSX.Element, string, string][] = [
+    [<span class="phx-img" style={{ backgroundImage: `url(${simImg})` }} />, 'Simulateur', '/simulateur'],
+    [<SwapPlane />, 'Permutations', '/simulateur?v=swaps'],
+    [<PilotCap />, 'Équipages', '/personnel'],
+    [<Icon name="checklist" />, 'Tâches', '/taches'],
+    [<Book />, 'Documentation', '/documentation'],
+    [<Icon name="people" />, 'Suivi & évaluations', '/suivi-evaluations'],
+    [<Bars />, 'Rapports', '/rapports'],
+    [<Icon name="calendar" />, 'Mon programme', '/programme'],
+    [<Icon name="gear" />, 'Paramètres', '/parametres']
+  ]
   return (
-    <div class="page">
-      <div class="ph-head">
-        <span class="av"><Epaulette size={46} round /></span>
-        <div class="grow"><b>Bonjour {d.profile.fullName || 'Captain'}</b><span>{d.profile.jobTitle}</span></div>
-        <button class="btn ghost icon" onClick={() => navigate('/recherche')} aria-label="Rechercher"><Icon name="search" /></button>
-        <button class="btn ghost icon" onClick={() => navigate('/briefing')} aria-label="Morning Briefing"><Icon name="bell" /></button>
+    <div class="phx">
+      <div class="phx-hero" style={{ backgroundImage: `url(${heroImg})` }} role="img" aria-label="SECTOR ONE">
+        <div class="phx-top">
+          <button aria-label="Rechercher" onClick={() => navigate('/recherche')}><Icon name="search" /></button>
+          <button aria-label="Tous les modules" onClick={() => navigate('/modules')}><Icon name="grid" /></button>
+        </div>
       </div>
-      <div class="ph-prio" role="button" tabIndex={0} onClick={() => navigate('/briefing')} onKeyDown={(e) => { if (e.key === 'Enter') navigate('/briefing') }}>
-        <span class="n">{prios.length}</span>
-        <span style={{ minWidth: 0 }}><b>Priorités du jour</b><div class="xs ellipsis" style={{ color: '#CBD5E1' }}>{prios[0]?.title ?? 'Rien d’urgent'}</div></span>
-        <Icon name="chevron" />
+      <div class="phx-counters">
+        {counters.map(([ic, n, c, r, l]) => <button style={{ '--c': c } as JSX.CSSProperties} onClick={() => navigate(r)} aria-label={`${l} : ${n}`} title={l}><span class="ic">{ic}</span><b>{n}</b></button>)}
       </div>
-      <div class="ph-tiles">
-        <Tile icon="calendarCheck" l="Tâches" n={st.tasks} go="/taches" c="#22C55E" />
-        <Tile icon="folder" l="Dossiers" n={st.cases} go="/dossiers" c="#22D3EE" />
-        <Tile icon="calendarDots" l="Échéances" n={deadlines} go="/agenda" c="#FFC857" />
-        <Tile icon="reply" l="Relances" n={waitingFollowUps().length} go="/relances" c="#E879F9" />
-      </div>
-      {!myNext && <button class="ph-act" onClick={() => navigate('/programme')}>
-        <span class="ph-icon" style={{ '--c': '#3B9CFF' } as JSX.CSSProperties}><Icon name="calendar" /></span>
-        <span style={{ minWidth: 0 }}><b style={{ display: 'block' }}>Mon programme (AIMS)</b><div class="s">Importer le PDF eCrew ou lire Google Agenda</div></span>
-        <Icon name="chevron" />
-      </button>}
-      {myNext && <>
-        <div class="ph-sec"><span>Ma prochaine activité</span><button class="btn ghost sm" onClick={() => navigate('/programme')}>Programme</button></div>
-        <button class="ph-act" style={{ borderColor: DUTY_KIND[myNext.kind].color }} onClick={() => navigate(`/programme?d=${myNext.day}`)}>
-          <span class="ph-icon" style={{ '--c': DUTY_KIND[myNext.kind].color } as JSX.CSSProperties}><Icon name={DUTY_KIND[myNext.kind].icon} /></span>
-          <span style={{ minWidth: 0 }}><b class="ellipsis" style={{ display: 'block' }}>{myNext.kind === 'FLIGHT' ? `Vol ${myNext.label}` : `${myNext.code} — ${myNext.label}`}</b>
-            <div class="s">{shortDay(myNext.day)}{!myNext.allDay && (myNext.report ?? myNext.start) ? ` · présentation ${myNext.report ?? myNext.start}Z · ${algerTime(utcInstant(myNext.day, (myNext.report ?? myNext.start)!))} Alger` : ''}</div></span>
+      {myNext && (
+        <button class="phx-next" style={{ '--c': DUTY_KIND[myNext.kind].color } as JSX.CSSProperties} onClick={() => navigate(`/programme?d=${myNext.day}`)}>
+          <Icon name={DUTY_KIND[myNext.kind].icon} />
+          <span class="ellipsis"><b>{myNext.kind === 'FLIGHT' ? `Vol ${myNext.label}` : myNext.code}</b> · {shortDay(myNext.day)}{!myNext.allDay && (myNext.report ?? myNext.start) ? ` · prés. ${myNext.report ?? myNext.start}Z (${algerTime(utcInstant(myNext.day, (myNext.report ?? myNext.start)!))} Alger)` : ''}</span>
           <Icon name="chevron" />
         </button>
-      </>}
-      <div class="ph-sec"><span>Prochaines activités</span><button class="btn ghost sm" onClick={() => navigate('/agenda')}>Tout voir</button></div>
-      {next ? (
-        <button class="ph-act" onClick={() => navigate(next.route)}>
-          <span class="ph-icon"><Icon name={next.icon === 'plane' ? 'plane' : 'calendar'} /></span>
-          <span style={{ minWidth: 0 }}><b class="ellipsis" style={{ display: 'block' }}>{next.title}</b>{next.sub && <span class="xs ellipsis" style={{ display: 'block', color: '#CBD5E1' }}>{next.sub}</span>}<div class="s">{shortDay(next.day)}{next.time ? ` – ${next.time}` : ''}</div></span>
-          <Icon name="chevron" />
-        </button>
-      ) : <div class="card"><Empty icon="calendar" title="Aucune activité programmée" /></div>}
+      )}
+      <div class="phx-grid">
+        {tiles.map(([ic, l, r]) => <button class="phx-tile" onClick={() => navigate(r)} aria-label={l}><span class="ic">{ic}</span><span class="lb">{l}</span></button>)}
+      </div>
+      <div class="phx-console" style={{ backgroundImage: `url(${consoleImg})` }}>
+        <button class="phx-mic" aria-label="Nouveau mémo vocal" onClick={() => navigate('/enregistrer')} />
+      </div>
     </div>
   )
+}
+
+function Hourglass() {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9" /><path d="M9.5 18.5h5l-2.5-2.5z" fill="currentColor" /></svg>
+}
+function SwapPlane() {
+  return <svg viewBox="0 0 48 32" width="56" height="38" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 17a16 11 0 0 1 28-9" stroke="#3B9CFF" stroke-width="2.6" /><path d="M33 3l4 5-6 2" stroke="#3B9CFF" stroke-width="2.6" /><path d="M14 24l20-7c2-.7 4 .3 3.5 1.6-.4 1-2 1.6-3.3 2.1l-6 2.2 1 5-2 .8-3-4.2-6 2.2-1.2 2.2-1.5.5.5-3-3-2z" fill="#DCEBFF" stroke="#9CCBFF" stroke-width="1" /></svg>
+}
+function PilotCap() {
+  return <svg viewBox="0 0 48 32" width="56" height="38"><path d="M6 15c4-9 32-11 36-1-6 3-30 3-36 1z" fill="#16233A" stroke="#7FB4FF" stroke-width="1.4" /><path d="M8 18c6 2 26 2 32 0l-2 5c-6 2-22 2-28 0z" fill="#0D1626" stroke="#7FB4FF" stroke-width="1.2" /><path d="M10 23c6 3 22 3 28 0" stroke="#FFB347" stroke-width="2" fill="none" /><path d="M19 11l5-2 5 2-5 1z" fill="#FFC14D" /><circle cx="24" cy="10.5" r="1.4" fill="#FFE29A" /></svg>
+}
+function Book() {
+  return <svg viewBox="0 0 48 32" width="56" height="38" fill="none" stroke="#9CCBFF" stroke-width="1.8" stroke-linejoin="round"><path d="M24 7c-5-3-13-3-18-1v21c5-2 13-2 18 1 5-3 13-3 18-1V6c-5-2-13-2-18 1z" /><path d="M24 7v21" /><path d="M10 11c3-1 7-1 10 0M10 15c3-1 7-1 10 0M28 11c3-1 7-1 10 0M28 15c3-1 7-1 10 0" stroke-width="1.2" /></svg>
+}
+function Bars() {
+  return <svg viewBox="0 0 48 32" width="56" height="38"><rect x="8" y="20" width="5" height="8" rx="1" fill="#3B9CFF" /><rect x="16" y="15" width="5" height="13" rx="1" fill="#3B9CFF" /><rect x="24" y="10" width="5" height="18" rx="1" fill="#22A6FF" /><rect x="32" y="5" width="5" height="23" rx="1" fill="#22C7F5" /><path d="M6 29h36" stroke="#9CCBFF" stroke-width="1.4" /></svg>
 }
 
 function Tile({ icon, l, n, go, c }: { icon: string; l: string; n: number; go: string; c?: string }) {

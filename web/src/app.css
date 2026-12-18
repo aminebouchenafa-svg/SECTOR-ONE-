@@ -746,3 +746,34 @@ button.ck-wx-code:hover { background: rgba(59,156,255,.4); }
 .ph-mods button { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: .74rem; text-align: center; color: #E2E8F0; }
 .ph-mods .ph-icon { width: 48px; height: 48px; border-radius: 14px; }
 .rank-toggle { font: inherit; font-size: .78rem; font-weight: 700; padding: 3px 9px; border-radius: 99px; cursor: pointer; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); }
+/* ==== Accueil iPhone : modèle « cockpit » ==================================================== */
+.ph-home .page { padding: 0 !important; }
+.phx { min-height: 100dvh; display: flex; flex-direction: column; background: radial-gradient(500px 300px at 50% 40%, rgba(40,110,255,.18), transparent 70%), #050B16; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.phx-hero { position: relative; aspect-ratio: 730 / 480; background-size: cover; background-position: center top; -webkit-mask-image: linear-gradient(180deg, #000 82%, transparent); mask-image: linear-gradient(180deg, #000 82%, transparent); }
+.phx-top { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 10px; display: flex; gap: 6px; }
+.phx-top button { all: unset; cursor: pointer; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #DCEBFF; background: rgba(5,12,26,.45); border: 1px solid rgba(90,160,255,.35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.phx-top svg { width: 20px; height: 20px; }
+.phx-counters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 14px; margin-top: -6px; }
+.phx-counters button { all: unset; box-sizing: border-box; cursor: pointer; height: 54px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 16%, rgba(8,18,36,.92)), rgba(8,18,36,.92)); border: 1.5px solid color-mix(in srgb, var(--c) 75%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 45%, transparent), inset 0 0 10px color-mix(in srgb, var(--c) 18%, transparent); }
+.phx-counters .ic { color: var(--c); display: grid; filter: drop-shadow(0 0 4px var(--c)); }
+.phx-counters .ic svg { width: 24px; height: 24px; }
+.phx-counters b { font-size: 1.45rem; font-weight: 700; }
+.phx-next { all: unset; box-sizing: border-box; cursor: pointer; margin: 10px 14px 0; padding: 8px 12px; border-radius: 12px; display: grid; grid-template-columns: 20px 1fr 14px; gap: 8px; align-items: center; font-size: .8rem; color: #DCE6F5; background: rgba(8,18,36,.85); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); }
+.phx-next svg { width: 18px; height: 18px; color: var(--c); }
+.phx-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px 14px 0; }
+.phx-tile { all: unset; box-sizing: border-box; cursor: pointer; position: relative; aspect-ratio: 1.42; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow: hidden;
+  background: linear-gradient(160deg, rgba(20,44,84,.75), rgba(6,14,30,.92)); border: 1.5px solid rgba(64,150,255,.75); box-shadow: 0 0 12px rgba(59,156,255,.35), inset 0 0 14px rgba(59,156,255,.12); }
+.phx-tile::after { content: ''; position: absolute; right: 6px; bottom: 6px; width: 22px; height: 16px; border-right: 2px solid #FF9A1F; border-bottom: 2px solid #FF9A1F; border-bottom-right-radius: 8px; filter: drop-shadow(0 0 4px #FF9A1F); opacity: .9; }
+.phx-tile .ic { color: #9CCBFF; display: grid; place-items: center; filter: drop-shadow(0 0 6px rgba(80,170,255,.6)); }
+.phx-tile .ic > svg { width: 38px; height: 38px; }
+.phx-tile .lb { font-size: .66rem; color: #CFE3FF; letter-spacing: .01em; text-align: center; line-height: 1.1; padding: 0 4px; }
+.phx-img { display: block; width: 78px; height: 46px; border-radius: 8px; background-size: cover; background-position: center; box-shadow: 0 0 10px rgba(59,156,255,.5); }
+.phx-console { position: relative; margin-top: auto; aspect-ratio: 730 / 300; background-size: cover; background-position: center top; -webkit-mask-image: linear-gradient(180deg, transparent, #000 12%); mask-image: linear-gradient(180deg, transparent, #000 12%); }
+.phx-mic { all: unset; cursor: pointer; position: absolute; left: 50%; top: 28.5%; width: 24%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; }
+.phx-mic:active { box-shadow: 0 0 30px 8px rgba(255,154,31,.7); }
+@media (max-height: 740px) { .phx-tile { aspect-ratio: 1.7; } .phx-tile .ic > svg { width: 30px; height: 30px; } }
+.phx-tile .ic > svg[viewBox="0 0 48 32"] { width: 54px; height: 36px; }
+.phx-tile::after { width: 16px; height: 12px; right: 5px; bottom: 5px; }
+.phx-tile .lb { padding: 0 14px; }
+@media (max-height: 740px) { .phx-hero { aspect-ratio: 730 / 430; } .phx-tile .lb { font-size: .6rem; } .phx-img { height: 34px; width: 64px; } .phx-console { aspect-ratio: 730 / 260; } }
