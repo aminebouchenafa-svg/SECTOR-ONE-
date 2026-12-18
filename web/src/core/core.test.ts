@@ -169,4 +169,11 @@ describe('Line Checks et simulateur', () => {
     expect(e).toHaveLength(1)
     expect(e[0]).toMatchObject({ day: '2026-12-14', slot: 1, instructor: 'INSTR A' })
   })
+  it('« Rappelle-moi de … » sur un autre sujet ouvre un nouveau dossier ; « Rappelle-moi trois jours avant » reste rattaché', () => {
+    const a = analyzer
+    const r1 = a.analyze('Simulateur, appeler la programmation demain à 10 heures. Rappelle-moi de récupérer le Line Check du commandant Alpha avant vendredi.')
+    expect(r1.items.map((i) => i.category)).toEqual([Cat.simulator, Cat.lineChecks])
+    const r2 = a.analyze('Simulateur : séance du commandant Alpha le 22 décembre. Rappelle-moi trois jours avant.')
+    expect(r2.items).toHaveLength(1)
+  })
 })

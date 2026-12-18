@@ -131,7 +131,9 @@ export class RuleBasedAnalyzer {
       const startsTopic = TOPIC_MARKERS.some((m) => f.startsWith(m)) || this.leadsWithCategory(f)
       const last = segs[segs.length - 1]
       if (last) {
-        const strongShift = score >= 3 && last.strength >= 3 && cat !== last.category && !isReminderSentence(f)
+        // « Rappelle-moi trois jours avant » complète le sujet précédent ; « Rappelle-moi DE récupérer le Line Check… » porte son propre sujet.
+        const ownAction = /\b(rappelle[- ]moi|pense a|n'oublie pas)\s+(de|d')\s*\w/.test(f)
+        const strongShift = score >= 3 && last.strength >= 3 && cat !== last.category && (!isReminderSentence(f) || ownAction)
         if (startsTopic || strongShift) segs.push({ sentences: [s], category: cat, strength: score })
         else {
           last.sentences.push(s)

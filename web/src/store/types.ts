@@ -36,6 +36,8 @@ export interface Settings {
   opsAirport: string
   /** METAR en direct (aviationweather.gov) — activé par l'utilisateur ; seul le code OACI est envoyé. */
   metarOnline: boolean
+  /** La question « transcription automatique ? » a déjà été posée. */
+  speechAsked?: boolean
   /** Seuils de fin de PL (indiqués par l'utilisateur) : 25 leçons ou 100 heures ; 5 vols d'évaluation. */
   plThresholds?: PlThresholds
   /** Instructeurs évaluateurs désignés pour l'année. */

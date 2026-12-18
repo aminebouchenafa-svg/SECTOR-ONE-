@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 1.15.0 — Mémo vocal : classement sans chercher
+- Premier appui sur le micro : l'application demande directement l'accord pour la transcription automatique (une seule fois). Avec le texte, l'analyse se lance d'elle-même à l'arrêt.
+- Mémo sans texte (dictée du navigateur indisponible ou refusée) : bouton « Dicter le texte » qui ouvre le clavier (touche 🎤) ; à la fermeture du clavier, l'analyse se lance d'elle-même.
+- Analyse : « Rappelle-moi de récupérer le Line Check… » après un autre sujet ouvre un dossier séparé ; « Rappelle-moi trois jours avant » reste rattaché au sujet précédent (test ajouté).
+
 ## 1.14.1 — Diagnostic des erreurs
 - Toute erreur JavaScript est affichée à l'écran (message « ⚠ Erreur : … ») au lieu d'un écran qui ne répond plus ; un écran en erreur affiche un cadre explicatif avec « Revenir à l'accueil » / « Réessayer ». Rien n'est envoyé : le message sert à la capture d'écran pour correction.
 

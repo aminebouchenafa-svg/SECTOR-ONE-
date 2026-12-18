@@ -64,11 +64,18 @@ export function RecordScreen({ route }: { route: Route }) {
 
   async function start() {
     setErr('')
+    // Premier enregistrement : on demande directement l'accord pour la transcription (une seule fois).
+    let speech = useSpeech
+    if (!speech && speechSupported() && !getData().settings.speechConsent && !getData().settings.speechAsked) {
+      const ok = confirmAction("Transcription automatique de vos mémos ?\n\nPour classer vos mémos tout seuls (simulateur, Line Check, rappels…), l'application doit transformer votre voix en texte. Pendant l'enregistrement, la voix passe par le service de dictée d'Apple (Safari). L'audio original reste chiffré sur l'appareil.\n\nOK = activer · Annuler = enregistrer sans transcription (vous pourrez dicter le texte ensuite).")
+      mutate((x) => { x.settings.speechAsked = true; if (ok) x.settings.speechConsent = true })
+      speech = ok
+    }
     try {
       const r = new Recorder()
       await r.start()
       rec.current = r
-      if (useSpeech) {
+      if (speech) {
         const s = new LiveTranscriber(d.settings.speechLang, () => setLive((s.finalText + ' ' + s.interim).trim() + (s.error ? `\n⚠ ${s.error}` : '')))
         s.start(); stt.current = s
       }
@@ -92,7 +99,7 @@ export function RecordScreen({ route }: { route: Route }) {
       await clearDraft()
       navigator.vibrate?.([10, 40, 10])
       toast(transcript ? 'Mémo enregistré — analyse en cours' : 'Mémo enregistré (sans texte)')
-      navigate(`/memos/${memo.id}${transcript ? '?analyze=1' : ''}`, true)
+      navigate(`/memos/${memo.id}${transcript ? '?analyze=1' : '?dicter=1'}`, true)
     } catch (e) { setErr(`Erreur d'enregistrement : ${(e as Error).message}. Le brouillon audio est conservé.`); setState('idle') }
   }
 
@@ -214,8 +221,14 @@ export function MemoDetail({ id, route }: { id: string; route: Route }) {
             {m.audioId && (audioUrl ? <audio controls src={audioUrl} style={{ width: '100%' }} /> : <span class="small muted">Chargement de l'audio…</span>)}
             {m.rawTranscript && m.correctedTranscript && <details><summary class="small">Transcription brute (originale)</summary><p class="small muted" style={{ whiteSpace: 'pre-wrap', marginTop: '6px' }}>{m.rawTranscript}</p></details>}
             <Field label={m.rawTranscript ? 'Texte (corrigeable)' : 'Texte du mémo — saisissez ou dictez avec le clavier (micro du clavier)'}>
-              <TextArea value={text} onInput={setText} rows={7} placeholder="Réécoutez l'audio et saisissez le contenu ici…" />
+              <textarea id="memo-text" class="input" rows={7} value={text} placeholder="Réécoutez l'audio et saisissez le contenu ici…" onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
+                onBlur={(e) => { const v = (e.target as HTMLTextAreaElement).value.trim(); if (v && !m.analysis && m.status !== 'VALIDATED' && m.status !== 'KEPT_WITHOUT_ANALYSIS') { update('memos', m.id, { correctedTranscript: v !== m.rawTranscript ? v : '', status: 'TRANSCRIBED', history: [...m.history, { at: new Date().toISOString(), text: 'Texte dicté' }] }); analyze(byId('memos', m.id)!, v); setTimeout(() => document.getElementById('memo-review')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350) } }} />
             </Field>
+            {!text.trim() && m.source === 'VOICE' && <div class="card flat" style={{ padding: '12px', borderLeft: '5px solid #FF9A1F' }}>
+              <b>Dictez le texte de ce mémo</b>
+              <p class="small muted" style={{ margin: '4px 0 10px' }}>Touchez le bouton, puis la touche 🎤 du clavier, et répétez votre mémo. Fermez le clavier : l'analyse se lance toute seule et propose dossiers, tâches et rappels.</p>
+              <Btn kind="primary" icon="mic" onClick={() => { const el = document.getElementById('memo-text') as HTMLTextAreaElement | null; el?.focus(); el?.scrollIntoView({ block: 'center' }) }}>Dicter le texte</Btn>
+            </div>}
             {!text.trim() && m.source === 'VOICE' && <NoTextHelp />}
             {m.error && <Notice tone="red" icon="alert">{m.error} — le mémo et son audio sont conservés ; vous pouvez corriger le texte et relancer l'analyse.</Notice>}
             <div class="row wrap">
@@ -393,7 +406,7 @@ export function SpeechConsentCard() {
 function NoTextHelp() {
   return (
     <Notice tone="orange" icon="info">
-      Ce mémo n'a <strong>pas encore de texte</strong> : l'analyse a besoin du texte pour classer. Le navigateur ne sait pas transcrire un audio déjà enregistré ; pour ce mémo, réécoutez-le et <strong>dictez-le avec le micro du clavier</strong> (touche 🎤 du clavier de l'iPad) dans la case ci-dessus, puis touchez « Analyser ».
+      Ce mémo n'a <strong>pas encore de texte</strong> : l'analyse a besoin du texte pour classer. Le navigateur ne sait pas transcrire un audio déjà enregistré ; pour ce mémo, réécoutez-le et <strong>dictez-le avec le micro du clavier</strong> (touche 🎤 du clavier) dans la case ci-dessus, puis touchez « Analyser ».
       {!getData().settings.speechConsent && speechSupported() && <> Pour les prochains mémos, <a href="#/enregistrer">activez la transcription automatique</a> : le classement se fera tout seul.</>}
     </Notice>
   )
