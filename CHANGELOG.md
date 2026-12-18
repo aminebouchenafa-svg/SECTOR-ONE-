@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 1.13.2 — Performances avec un gros effectif
+- Équipages et fiches pilotes : calculs mis en cache tant que les données ne changent pas (rapprochement des noms, état de chaque pilote, détection des doublons) ; liste affichée par 100. Mesure avec 570 pilotes, 300 Line Checks et 450 séances, processeur ralenti 4× : liste 6,4 s → 0,9 s ; fiche 0,3 s ; « Modifier » 0,1 s.
+
 ## 1.13.1 — Équipages : CDB / OPL sans erreur
 - Import de l'effectif : plus de valeur « CDB » par défaut silencieuse. Si le fichier n'indique pas la population, l'import est bloqué tant que l'utilisateur n'a pas choisi « Liste des CDB » ou « Liste des OPL ».
 - Réimporter une liste corrige les pilotes déjà enregistrés : l'aperçu affiche « CDB → OPL » pour chacun.

@@ -128,7 +128,19 @@ type ItemOf<K extends CollectionKey> = AppData[K] extends (infer U)[] ? U : neve
 
 /** Éléments visibles (hors supprimés). */
 export function list<K extends CollectionKey>(key: K): ItemOf<K>[] {
-  return ((data?.[key] ?? []) as Base[]).filter((x) => !x.deleted) as ItemOf<K>[]
+  // Résultat filtré mis en cache jusqu'à la prochaine modification (copie rendue : l'appelant peut trier).
+  return memo(`list:${key}`, () => ((data?.[key] ?? []) as Base[]).filter((x) => !x.deleted) as ItemOf<K>[]).slice()
+}
+
+const memoCache = new Map<string, { v: number; d: AppData | null; value: unknown }>()
+/** Calcul mis en cache tant que les données ne changent pas (performances avec un gros effectif). */
+export function memo<T>(key: string, fn: () => T): T {
+  const c = memoCache.get(key)
+  if (c && c.v === version && c.d === data) return c.value as T
+  if (memoCache.size > 4000) memoCache.clear()
+  const value = fn()
+  memoCache.set(key, { v: version, d: data, value })
+  return value
 }
 
 export function byId<K extends CollectionKey>(key: K, id: string | null | undefined): ItemOf<K> | undefined {

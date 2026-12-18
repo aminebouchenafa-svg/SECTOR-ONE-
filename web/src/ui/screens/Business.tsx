@@ -5,7 +5,7 @@ import type { ComponentChildren, JSX } from 'preact'
 import { Badge, Btn, Card, Check, Empty, Field, Notice, Progress, Row, Seg, Select, Sheet, TextArea, TextInput, confirmAction, fmtDateTime, fmtDayNice, today, toast, DemoBadge, CaseStatusBadge, category, PriorityBadge } from '../kit'
 import { Icon } from '../icons'
 import { navigate, type Route } from '../router'
-import { byId, create, getData, list, mutate, remove, update, useStore } from '../../store/store'
+import { byId, create, getData, list, memo, mutate, remove, update, useStore } from '../../store/store'
 import { addDays, frShort, daysBetween, type ISODay } from '../../core/dates'
 import { normalizeRank, guessPopulation, parsePeqLegend, dedupeLineChecks, dedupeRoster, planSimImport, simWindow, isImportedSession, splitFullName, parseRosterRows, type RosterRow, DEFAULT_SLOTS, LINE_CHECK_STATUS, QT_SOURCE, QT_STEPS, SIM_KIND_LABEL, lcExpiry, parseLineCheckRows, parseSimCode, parseSimPlanningRows, qtProgress, similarPeople, type LineCheckImportRow, type LineCheckStatus, type SimImportEntry } from '../../core/rules'
 import { PRIORITY, type Priority } from '../../core/model'
@@ -401,7 +401,7 @@ function PeqSheet({ crew, onClose }: { crew: number; onClose: () => void }) {
 
 /** Index des fiches pilotes, calculé une fois par affichage. */
 export function personFinder() {
-  const ms = list('people').map((p) => [p, personMatcher(p)] as const)
+  const ms = memo('personFinder', () => list('people').map((p) => [p, personMatcher(p)] as const))
   return (s: string, emp?: string | null) => (emp ? ms.find(([p]) => p.employeeNumber && p.employeeNumber === emp)?.[0] : undefined) ?? ms.find(([, m]) => m(s))?.[0] ?? null
 }
 
@@ -761,11 +761,12 @@ export function People() {
   const [imp, setImp] = useState<{ rows: RosterRow[]; guess: 'CDB' | 'OPL' | '' } | null>(null)
   const [pop, setPop] = useState<'all' | 'CDB' | 'OPL'>('all')
   const [flag, setFlag] = useState<'' | 'instr' | 'cbta'>('')
+  const [shown, setShown] = useState(100)
   const all = list('people')
   const rk = (p: Person) => normalizeRank(p.rank) || normalizeRank(p.role) || normalizeRank(p.tags.join(' '))
   const count = (r: string) => all.filter((p) => rk(p) === r).length
   const people = all.filter((p) => (pop === 'all' || rk(p) === pop) && (!flag || (flag === 'instr' ? !!p.instructor?.length : !!p.cbta)) && (!q || fold(`${p.firstName} ${p.lastName} ${p.employeeNumber} ${p.tags.join(' ')} ${p.base ?? ''}`).includes(fold(q)))).sort((a, b) => a.lastName.localeCompare(b.lastName))
-  const dups = similarPeople(list('people'))
+  const dups = memo('similarPeople', () => similarPeople(list('people')))
   const t = today()
   return (
     <div class="page">
@@ -781,7 +782,7 @@ export function People() {
           <button class={`chip ${flag === 'cbta' ? 'on' : ''}`} style={{ '--c': '#22D3EE' } as JSX.CSSProperties} onClick={() => setFlag(flag === 'cbta' ? '' : 'cbta')}>CBTA ({all.filter((p) => p.cbta).length})</button>
         </div>
       </div>
-      <Card>{people.length ? <div class="list">{people.slice(0, 300).map((p) => {
+      <Card>{people.length ? <div class="list">{people.slice(0, shown).map((p) => {
         const st = pilotStatus(p, t)
         return <Row icon="person" onClick={() => navigate(`/personnel/${p.id}`)} title={<>{p.lastName} {p.firstName} <DemoBadge on={p.isDemo} /></>}
           subtitle={<><button class="rank-toggle" style={{ '--c': rk(p) === 'CDB' ? '#FF9A1F' : rk(p) === 'OPL' ? '#3B9CFF' : '#94A3B8' } as JSX.CSSProperties} title="Toucher pour passer CDB ↔ OPL" aria-label={`Fonction ${rk(p) || 'non renseignée'} : toucher pour changer`} onClick={(e) => { e.stopPropagation(); const to = rk(p) === 'CDB' ? 'OPL' : 'CDB'; update('people', p.id, { rank: to }, `${p.lastName} : ${rk(p) || '—'} → ${to}`) }}>{rk(p) || 'CDB / OPL ?'} ⇄</button>{p.employeeNumber && <span>{p.employeeNumber}</span>}{p.base && <span>{p.base}</span>}
@@ -792,7 +793,7 @@ export function People() {
             {st.overdue > 0 && <Badge tone="red" icon="⏰">{st.overdue} en retard</Badge>}
             {p.tags.map((x) => <Badge tone="violet">{x}</Badge>)}</>} />
       })}</div> : <Empty icon="person" title="Aucun pilote">Importez la liste de l'effectif (Numbers, Excel, CSV ou PDF) : nom, prénom, matricule, fonction, base.</Empty>}</Card>
-      {people.length > 300 && <p class="xs muted">300 premiers affichés : affinez la recherche.</p>}
+      {people.length > shown && <div style={{ marginTop: '10px', textAlign: 'center' }}><Btn onClick={() => setShown(shown + 100)}>Afficher 100 de plus ({people.length - shown} restants)</Btn></div>}
       {imp && <RosterImport rows={imp.rows} guess={imp.guess} onClose={() => setImp(null)} />}
     </div>
   )
@@ -839,9 +840,13 @@ function RosterImport({ rows: raw, guess, onClose }: { rows: RosterRow[]; guess:
 }
 
 /** Rapproche un texte d'un pilote : nom de famille, et prénom (ou initiale) s'il existe des homonymes. */
+const lastNameCounts = () => memo('lastNameCounts', () => { const m = new Map<string, number>(); for (const x of list('people')) { const k = fold(x.lastName).trim(); m.set(k, (m.get(k) ?? 0) + 1) } return m })
 export function personMatcher(p: Person) {
+  return memo(`pm:${p.id}:${p.lastName}:${p.firstName}`, () => makeMatcher(p))
+}
+function makeMatcher(p: Person) {
   const last = fold(p.lastName).trim(), first = fold(p.firstName).trim()
-  const homonyms = list('people').filter((x) => x.id !== p.id && fold(x.lastName).trim() === last).length > 0
+  const homonyms = (lastNameCounts().get(last) ?? 0) > 1
   const re = new RegExp(`(?<![a-z])${last.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z])`)
   return (s: string | null | undefined) => {
     if (!s || !last) return false
@@ -854,6 +859,9 @@ export function personMatcher(p: Person) {
 
 /** État de formation d'un pilote, calculé à partir des données enregistrées. */
 export function pilotStatus(p: Person, t: ISODay) {
+  return memo(`ps:${p.id}:${t}`, () => computePilotStatus(p, t))
+}
+function computePilotStatus(p: Person, t: ISODay) {
   const m = personMatcher(p)
   const lc = list('lineChecks').find((l) => (p.employeeNumber && l.employeeNumber === p.employeeNumber) || m(l.name)) ?? null
   const sims = list('simSessions').filter((s) => s.participants.some(m) || m(s.code)).sort((a, b) => a.date.localeCompare(b.date))

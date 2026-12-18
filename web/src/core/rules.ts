@@ -96,17 +96,13 @@ export function matchCases(item: Pick<AnalysisItem, 'people' | 'title' | 'subcat
 
 export function similarPeople<T extends { id: string; firstName: string; lastName: string; employeeNumber?: string }>(people: T[]): [T, T][] {
   const pairs: [T, T][] = []
-  for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
-    const a = people[i], b = people[j]
-    const la = fold(a.lastName).trim(), lb = fold(b.lastName).trim()
-    if (!la || !lb) continue
-    const close = la === lb || (la.length >= 4 && lb.length >= 4 && lev1(la, lb))
+  const f = people.map((p) => ({ p, l: fold(p.lastName).trim(), fi: fold(p.firstName).trim(), e: (p.employeeNumber ?? '').trim() }))
+  for (let i = 0; i < f.length; i++) for (let j = i + 1; j < f.length; j++) {
+    const a = f[i], b = f[j]
+    if (!a.l || !b.l || Math.abs(a.l.length - b.l.length) > 1) continue
+    const close = a.l === b.l || (a.l.length >= 4 && b.l.length >= 4 && a.l[0] === b.l[0] && lev1(a.l, b.l))
     // Homonymes distincts : prénoms d'initiales différentes, ou matricules différents → pas un doublon.
-    const fa = fold(a.firstName).trim(), fb = fold(b.firstName).trim()
-    const firstOk = !fa || !fb || fa[0] === fb[0]
-    const ea = (a.employeeNumber ?? '').trim(), eb = (b.employeeNumber ?? '').trim()
-    const empOk = !ea || !eb || ea === eb
-    if (close && firstOk && empOk) pairs.push([a, b])
+    if (close && (!a.fi || !b.fi || a.fi[0] === b.fi[0]) && (!a.e || !b.e || a.e === b.e)) pairs.push([a.p, b.p])
   }
   return pairs
 }
