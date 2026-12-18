@@ -1,3 +1,4 @@
+import type { RosterDuty, RosterSource, RosterCode, ExpiryItem, HoursSummary, TrainingItem } from '../core/roster'
 import type { PlPipeline, PlThresholds } from '../core/pl'
 import type { ISODay } from '../core/dates'
 import type { AnalysisResult, CaseStatus, CategoryDef, EventKind, ItemOrigin, MemoStatus, Priority, TaskStatus } from '../core/model'
@@ -39,6 +40,12 @@ export interface Settings {
   plThresholds?: PlThresholds
   /** Instructeurs évaluateurs désignés pour l'année. */
   plEvaluators?: { year: number; names: string[] }
+  /** Table des codes du programme (modifiable). */
+  rosterCodes?: RosterCode[]
+  /** Google Agenda (lecture seule) : identifiant client OAuth (public) et agenda choisi. Le jeton n'est JAMAIS enregistré. */
+  gcal?: { enabled: boolean; clientId: string; calendarId: string; calendarName: string }
+  /** Dates de dernière mise à jour du programme, par source. */
+  rosterUpdated?: { PDF?: string; GCAL?: string }
   /** Version des horaires de créneaux simulateur appliqués aux séances enregistrées. */
   slotsVersion?: number
   /** Aérodromes choisis récemment pour la carte Météo. */
@@ -294,6 +301,20 @@ export interface ChecklistTemplate extends Base { name: string; items: string[] 
 
 export interface Activity { id: string; at: string; entityType: string; entityId: string | null; action: string; detail: string }
 
+/** Activité du programme enregistrée (les notes et documents de l'utilisateur sont conservés à chaque import). */
+export interface RosterItem extends Base, RosterDuty {
+  sources: RosterSource[]
+  notes: string
+  docIds: string[]
+}
+export interface RosterReport extends Base {
+  period: { from: ISODay; to: ISODay }
+  importedAt: string
+  expiries: ExpiryItem[]
+  totals: HoursSummary
+  training: (TrainingItem & { links?: Record<string, string> })[]
+}
+
 export interface AppData {
   schema: 1
   profile: Profile
@@ -311,6 +332,10 @@ export interface AppData {
   simSessions: SimSession[]
   simSwaps: SimSwap[]
   peqs: Peq[]
+  /** Programme personnel AIMS / eCrew (PDF officiel et Google Agenda). */
+  roster: RosterItem[]
+  /** Imports du PDF eCrew : échéances, heures, instruction (sans « Other Crew »). */
+  rosterReports: RosterReport[]
   tracks: Track[]
   courses: GroundCourse[]
   projects: Project[]

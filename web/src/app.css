@@ -728,3 +728,17 @@ button.ck-wx-code:hover { background: rgba(59,156,255,.4); }
 .pl-bars > div { display: grid; grid-template-columns: 70px 1fr auto; gap: 10px; align-items: center; padding: 4px 0; }
 .pl-bars .tr { height: 12px; border-radius: 6px; background: rgba(120,150,190,.22); overflow: hidden; }
 .pl-bars .tr div { height: 100%; border-radius: 6px; }
+/* Mon programme (AIMS / eCrew) */
+.roster-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.roster-month .h { text-align: center; font-size: .8rem; color: var(--text2); font-weight: 700; }
+.roster-month .c { all: unset; box-sizing: border-box; min-height: 92px; padding: 6px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.roster-month .c.empty { background: none; border: 0; cursor: default; }
+.roster-month .c.today { outline: 2px solid var(--accent); }
+.roster-month .c .n { font-weight: 800; font-size: .9rem; }
+.roster-chip { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; padding: 3px 7px; border-radius: 8px; background: color-mix(in srgb, var(--k) 22%, transparent); border: 1px solid color-mix(in srgb, var(--k) 55%, transparent); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.roster-chip i { width: 8px; height: 8px; border-radius: 3px; background: var(--k); flex: none; }
+.roster-chip small { color: var(--text2); }
+.roster-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-top: 10px; }
+.roster-times > div { background: var(--bg2); border-radius: 10px; padding: 8px 10px; }
+.roster-times span { display: block; font-size: .78rem; color: var(--text2); }
+@media (max-width: 700px) { .roster-month { gap: 3px; } .roster-month .c { min-height: 64px; padding: 4px; } .roster-chip { font-size: .66rem; padding: 2px 4px; } .roster-chip small { display: none; } }

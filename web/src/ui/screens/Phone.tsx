@@ -1,3 +1,5 @@
+import { nextRosterDuty, algerTime, utcInstant } from './Roster'
+import { DUTY_KIND } from '../../core/roster'
 import { sessionColor } from '../colors'
 import { useState } from 'preact/hooks'
 import type { JSX } from 'preact'
@@ -36,6 +38,7 @@ export function PhoneHome() {
   const st = dashboardStats(t)
   const next = nextActivity(t)
   const prios = priorities(t, 50)
+  const myNext = nextRosterDuty()
   const deadlines = list('tasks').filter((x) => isOpenTask(x.status) && x.dueDate && x.dueDate >= t && x.dueDate <= addDays(t, 7)).length
     + list('cases').filter((c) => isOpenCase(c.status) && c.dueDate && c.dueDate >= t && c.dueDate <= addDays(t, 7)).length
   return (
@@ -57,6 +60,15 @@ export function PhoneHome() {
         <Tile icon="calendarDots" l="Échéances" n={deadlines} go="/agenda" c="#FFC857" />
         <Tile icon="reply" l="Relances" n={waitingFollowUps().length} go="/relances" c="#E879F9" />
       </div>
+      {myNext && <>
+        <div class="ph-sec"><span>Ma prochaine activité</span><button class="btn ghost sm" onClick={() => navigate('/programme')}>Programme</button></div>
+        <button class="ph-act" style={{ borderColor: DUTY_KIND[myNext.kind].color }} onClick={() => navigate(`/programme?d=${myNext.day}`)}>
+          <span class="ph-icon" style={{ '--c': DUTY_KIND[myNext.kind].color } as JSX.CSSProperties}><Icon name={DUTY_KIND[myNext.kind].icon} /></span>
+          <span style={{ minWidth: 0 }}><b class="ellipsis" style={{ display: 'block' }}>{myNext.kind === 'FLIGHT' ? `Vol ${myNext.label}` : `${myNext.code} — ${myNext.label}`}</b>
+            <div class="s">{shortDay(myNext.day)}{!myNext.allDay && (myNext.report ?? myNext.start) ? ` · présentation ${myNext.report ?? myNext.start}Z · ${algerTime(utcInstant(myNext.day, (myNext.report ?? myNext.start)!))} Alger` : ''}</div></span>
+          <Icon name="chevron" />
+        </button>
+      </>}
       <div class="ph-sec"><span>Prochaines activités</span><button class="btn ghost sm" onClick={() => navigate('/agenda')}>Tout voir</button></div>
       {next ? (
         <button class="ph-act" onClick={() => navigate(next.route)}>

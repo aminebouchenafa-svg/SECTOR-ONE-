@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 2.0.0-alpha — Mon programme (Phase 1, branche feature/mon-roster, non publiée)
+- Nouvel écran « Mon programme » (Planification) : vues Mois et Jour, couleur + libellé par type d'activité, heures en UTC (Z) et heure d'Alger, services qui passent minuit, plusieurs activités le même jour, notes personnelles conservées à chaque import.
+- Import du PDF officiel eCrew « Personal Crew Schedule Report » : grille lue par position du texte (présentation, étapes, heures réelles « A », mises en place « * », contrôles « (E) », retards, type avion, lignes F et D additionnées pour un service sur deux jours) ; sections Expiry Dates, Training Details (stagiaires reliés aux fiches pilotes sur validation), Descriptions (heures de présence simulateur), Total Hours. « Other Crew » et « Hotel Information » ne sont pas importés.
+- PDF MyCrew (« CrewScheduleReport », bureau affiché en OFF) reconnu et refusé, avec explication.
+- Google Agenda en lecture seule (Google Identity Services, droits minimaux, jeton en mémoire uniquement, jamais enregistré ni sauvegardé) : seuls les événements signés « Created by the AIMS eCrew app » sont lus ; événements ressemblant au programme sans signature signalés.
+- Rapprochement par jour + code + horaires (jamais par identifiant) ; aperçu des ajouts, changements et suppressions à valider ; l'agenda ne supprime jamais un jour passé ; le PDF et l'agenda se complètent sans doublon.
+- Table des codes modifiable (Paramètres → Mon programme) ; code inconnu = « À classer », jamais deviné.
+- Carte « Ma prochaine activité » sur l'accueil iPad / PC et iPhone, avec l'heure de présentation.
+- Tests : 9 nouveaux tests sur données fictives (69 au total).
+
 ## 1.13.0 — Parcours PL, instructeurs et CBTA
 - Instruction PL : parcours complet Leçons PL (25 leçons ou 100 heures, seuils modifiables) → Check-nav & vol local (instructeur désigné par la NAC) → 5 vols d'évaluation (évaluateurs de l'année) → Collège → Sortie du secteur (QT ATR ou Direct Entry NG). Prochaine action suggérée ; chaque passage d'étape est validé par l'utilisateur.
 - Liste annuelle des instructeurs évaluateurs ; vue par étape avec compteurs.

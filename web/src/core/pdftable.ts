@@ -100,3 +100,24 @@ export async function readPdfTable(file: File): Promise<Sheet[]> {
   if (!sheets.some((s) => s.rows.length > 1)) throw new Error("Aucun tableau lisible dans ce PDF (document scanné ?). Utilisez le fichier Excel ou Numbers d'origine.")
   return sheets
 }
+
+/** Positions de tout le texte d'un PDF (lecture locale), pour les documents mis en page (programme eCrew). */
+export async function readPdfItems(file: File): Promise<{ items: { str: string; x: number; top: number; w: number; page: number }[]; text: string }> {
+  const pdfjs = await import('pdfjs-dist')
+  const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise
+  const items: { str: string; x: number; top: number; w: number; page: number }[] = []
+  let text = ''
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p)
+    const vp = page.getViewport({ scale: 1 })
+    const tc = await page.getTextContent()
+    for (const r of tc.items) {
+      if (!('str' in r) || !r.str.trim()) continue
+      items.push({ str: r.str, x: r.transform[4], top: vp.height - r.transform[5] - (r.height || 0), w: r.width, page: p })
+      text += r.str + '\n'
+    }
+  }
+  return { items, text }
+}

@@ -1,3 +1,5 @@
+import { DEFAULT_ROSTER_CODES, DUTY_KIND, type DutyKind, type RosterCode } from '../../core/roster'
+import * as gcal from '../../services/gcal'
 import { DEFAULT_PL_THRESHOLDS } from '../../core/pl'
 import { useEffect, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
@@ -16,7 +18,7 @@ import { uid } from '../../core/text'
 import type { Skin } from '../../store/types'
 import { SKIN_DEFS } from '../photos'
 
-const TABS: [string, string, string][] = [['profile', 'Profil', 'person'], ['ops', 'Météo et infos Ops', 'cloudSun'], ['appearance', "Studio d'apparence", 'brush'], ['security', 'Sécurité', 'lock'], ['backup', 'Sauvegarde et synchronisation', 'refresh'],
+const TABS: [string, string, string][] = [['profile', 'Profil', 'person'], ['roster', 'Mon programme (AIMS)', 'calendar'], ['ops', 'Météo et infos Ops', 'cloudSun'], ['appearance', "Studio d'apparence", 'brush'], ['security', 'Sécurité', 'lock'], ['backup', 'Sauvegarde et synchronisation', 'refresh'],
   ['privacy', 'Confidentialité', 'shield'], ['rules', 'Rappels et règles', 'bell'], ['categories', 'Catégories', 'grid'], ['dictionary', 'Dictionnaire métier', 'doc'],
   ['templates', 'Modèles de checklists', 'checklist'], ['sections', 'Menu et modules', 'menu'], ['data', 'Données et export', 'download'], ['install', 'Installer l’application', 'download'], ['about', 'À propos', 'info']]
 
@@ -39,6 +41,7 @@ export function Settings({ route }: { route: Route }) {
       <div class="page-head"><div class="row"><Btn icon="back" kind="ghost" title="Paramètres" onClick={() => navigate('/parametres')} /><h1>{title}</h1></div></div>
       {s === 'profile' && <Profile />}
       {s === 'ops' && <Ops />}
+      {s === 'roster' && <RosterSettings />}
       {s === 'appearance' && <Appearance />}
       {s === 'security' && <Security />}
       {s === 'backup' && <Backup />}
@@ -60,6 +63,66 @@ function BackupReminder() {
   const old = !last || Date.now() - new Date(last).getTime() > 7 * 86_400_000
   if (!old) return null
   return <div style={{ marginBottom: '14px' }}><Notice tone="orange" icon="refresh">{last ? `Dernière sauvegarde : ${fmtDateTime(last)}.` : 'Aucune sauvegarde effectuée.'} Les données vivent dans ce navigateur : exportez une sauvegarde chiffrée régulièrement. <a href="#/parametres?s=backup">Sauvegarder</a></Notice></div>
+}
+
+function RosterSettings() {
+  useStore()
+  const st = getData().settings
+  const g = st.gcal ?? { enabled: false, clientId: '', calendarId: '', calendarName: '' }
+  const [cals, setCals] = useState<{ id: string; summary: string }[] | null>(null)
+  const [err, setErr] = useState('')
+  const setG = (p: Partial<typeof g>) => mutate((d) => { d.settings.gcal = { ...g, ...p } })
+  const codes = st.rosterCodes ?? DEFAULT_ROSTER_CODES
+  const setCodes = (c: RosterCode[]) => mutate((d) => { d.settings.rosterCodes = c })
+  const loadCals = async () => {
+    setErr('')
+    try { if (!gcal.hasToken()) await gcal.connect(g.clientId); setCals(await gcal.listCalendars()) } catch (e) { setErr((e as Error).message) }
+  }
+  const enable = (v: boolean) => {
+    if (v && !confirmAction("Activer la lecture de Google Agenda ?\n\nL'application lira (sans jamais rien modifier) les événements de l'agenda que vous choisirez, directement depuis cet appareil vers Google. Seuls les événements créés par l'app eCrew sont utilisés ; vos événements personnels sont ignorés. La connexion est désactivable ici à tout moment.")) return
+    if (!v) gcal.disconnect()
+    setG({ enabled: v })
+  }
+  return (
+    <div class="col gap4">
+      <Card title="Google Agenda (alimenté par eCrew)" icon="calendar">
+        <Check checked={g.enabled} onChange={enable} label="Lire mon programme dans Google Agenda (lecture seule)" />
+        {g.enabled && <div class="col gap3" style={{ marginTop: '10px' }}>
+          <Field label="Identifiant client OAuth Google (se termine par .apps.googleusercontent.com)"><TextInput value={g.clientId} onInput={(v) => setG({ clientId: v.trim() })} placeholder="1234…-abc.apps.googleusercontent.com" /></Field>
+          <div class="row wrap"><Btn icon="refresh" disabled={!g.clientId} onClick={loadCals}>{gcal.hasToken() ? 'Choisir l’agenda' : 'Se connecter à Google et choisir l’agenda'}</Btn>{g.calendarName && <Badge tone="green" icon="✓">Agenda : {g.calendarName}</Badge>}</div>
+          {err && <Notice tone="red" icon="alert">{err}</Notice>}
+          {cals && <div class="row wrap" style={{ gap: '6px' }}>{cals.map((c) => <button class={`chip ${c.id === g.calendarId ? 'on' : ''}`} style={{ '--c': '#3B9CFF' } as JSX.CSSProperties} onClick={() => setG({ calendarId: c.id, calendarName: c.summary })}>{c.summary}</button>)}</div>}
+          <p class="xs muted">Droits demandés : liste des agendas et lecture des événements, rien d'autre. Le jeton Google (valable environ une heure) reste en mémoire : il n'est jamais enregistré sur l'appareil ni dans la sauvegarde. Après une heure, ou à chaque nouvelle ouverture de l'application, un toucher sur « Actualiser » suffit (Google ne redemande pas le mot de passe tant que vous restez connecté à Google dans Safari).</p>
+          <details><summary class="small" style={{ fontWeight: 700 }}>Créer l'identifiant client Google (une seule fois, ~10 min)</summary>
+            <ol class="small" style={{ paddingLeft: '18px', lineHeight: 1.6 }}>
+              <li>Ouvrez console.cloud.google.com avec votre compte Google, puis créez un projet (ex. « Sector One »).</li>
+              <li>« API et services » → « Bibliothèque » → <b>Google Calendar API</b> → Activer.</li>
+              <li>« Écran de consentement OAuth » : type <b>Externe</b>, nom de l'application, votre e-mail ; ajoutez les champs d'application <i>calendar.calendarlist.readonly</i> et <i>calendar.events.readonly</i> ; dans « Utilisateurs test », ajoutez <b>votre propre adresse Gmail</b>. Laissez l'application en mode « Test ».</li>
+              <li>« Identifiants » → « Créer des identifiants » → <b>ID client OAuth</b> → type <b>Application Web</b>. Dans « Origines JavaScript autorisées », ajoutez <b>https://aminebouchenafa-svg.github.io</b> (sans rien après).</li>
+              <li>Copiez l'« ID client » et collez-le ci-dessus. Aucune clé secrète n'est nécessaire.</li>
+              <li>À la première connexion, Google affiche « Application non validée » : c'est normal pour une application personnelle en test → « Continuer ».</li>
+            </ol>
+          </details>
+        </div>}
+      </Card>
+      <Card title="Table des codes du programme" icon="list">
+        <p class="small muted" style={{ marginBottom: '8px' }}>Un code absent de cette table est affiché « À classer » : jamais deviné. L'heure de présence du simulateur est aussi relue dans la section « Descriptions » du PDF eCrew.</p>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th>Présentation (UTC)</th><th></th></tr></thead>
+          <tbody>{codes.map((c, i) => (
+            <tr>
+              <td><input class="input" style={{ width: '80px' }} value={c.code} onChange={(e) => setCodes(codes.map((x, j) => (j === i ? { ...x, code: (e.target as HTMLInputElement).value.trim() } : x)))} /></td>
+              <td><input class="input" value={c.label} onChange={(e) => setCodes(codes.map((x, j) => (j === i ? { ...x, label: (e.target as HTMLInputElement).value } : x)))} /></td>
+              <td><select class="input" value={c.kind} onChange={(e) => setCodes(codes.map((x, j) => (j === i ? { ...x, kind: (e.target as HTMLSelectElement).value as DutyKind } : x)))}>{(Object.keys(DUTY_KIND) as DutyKind[]).map((k) => <option value={k}>{DUTY_KIND[k].label}</option>)}</select></td>
+              <td><input class="input" style={{ width: '80px' }} placeholder="—" value={c.report ?? ''} onChange={(e) => setCodes(codes.map((x, j) => (j === i ? { ...x, report: /^\d{2}:\d{2}$/.test((e.target as HTMLInputElement).value) ? (e.target as HTMLInputElement).value : null } : x)))} /></td>
+              <td><Btn kind="ghost" icon="trash" title="Supprimer ce code" onClick={() => setCodes(codes.filter((_, j) => j !== i))} /></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+        <div class="row" style={{ marginTop: '8px' }}><Btn icon="plus" kind="ghost" onClick={() => setCodes([...codes, { code: '', label: '', kind: 'UNKNOWN' }])}>Ajouter un code</Btn><Btn kind="ghost" onClick={() => { if (confirmAction('Revenir à la table des codes par défaut ?')) setCodes(DEFAULT_ROSTER_CODES) }}>Table par défaut</Btn></div>
+      </Card>
+    </div>
+  )
 }
 
 function Ops() {

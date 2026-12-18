@@ -7,6 +7,7 @@ import { Simulator, LineChecks, Tracks, TrackDetail, Courses, People, PersonDeta
 import { Reports, Documentation } from './Reports'
 import { Settings } from './Settings'
 import { Hub } from './Cockpit'
+import { Roster } from './Roster'
 import { PhoneHome, PhoneDossiers, PhoneAgenda } from './Phone'
 import { Empty, Btn } from '../kit'
 import { navigate } from '../router'
@@ -27,6 +28,7 @@ export function Screen({ route }: { route: Route }) {
     case 'modules': return <ModuleGrid />
     case 'formation': return <Hub kind="formation" />
     case 'planification': return <Hub kind="planification" />
+    case 'programme': return <Roster key={route.query.get('d') ?? ''} route={route} />
     case 'suivi-evaluations': return <Hub kind="suivi" />
     case 'enregistrer': return <RecordScreen route={route} />
     case 'boite': return <MemoList inbox />

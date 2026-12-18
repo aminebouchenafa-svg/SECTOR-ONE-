@@ -1,3 +1,6 @@
+import { nextRosterDuty, algerTime, utcInstant } from './Roster'
+import { DUTY_KIND } from '../../core/roster'
+import type { RosterItem } from '../../store/types'
 import type { ComponentChildren, JSX } from 'preact'
 import { Icon } from '../icons'
 import { navigate, type Route } from '../router'
@@ -26,7 +29,7 @@ export const CK_NAV: { label: string; icon: string; route: string; color?: strin
   { label: 'Accueil', color: '#FF9A1F', icon: 'home', route: '/', match: (p) => p === '/' },
   { label: 'Formation', color: '#3B9CFF', icon: 'plane', route: '/formation', match: (p) => /^\/(formation|simulateur|suivi\/(line|pl)|line-checks|projets|documentation)/.test(p) },
   { label: 'Équipages', color: '#22C55E', icon: 'headset', route: '/personnel', match: (p) => p.startsWith('/personnel') },
-  { label: 'Planification', color: '#A970FF', icon: 'calendarDots', route: '/planification', match: (p) => /^\/(planification|agenda|taches|rappels|relances|briefing|notes|memos|boite|enregistrer|assistant|recherche)/.test(p) },
+  { label: 'Planification', color: '#A970FF', icon: 'calendarDots', route: '/planification', match: (p) => /^\/(planification|programme|agenda|taches|rappels|relances|briefing|notes|memos|boite|enregistrer|assistant|recherche)/.test(p) },
   { label: 'Suivi & Évaluations', color: '#F472B6', icon: 'statsUp', route: '/suivi-evaluations', match: (p) => /^\/(suivi-evaluations|suivi\/eval)/.test(p) },
   { label: 'Dossiers', color: '#FACC15', icon: 'doc', route: '/dossiers', match: (p) => p.startsWith('/dossiers') || p.startsWith('/archives') },
   { label: 'Cours au sol', color: '#22D3EE', icon: 'layers', route: '/cours-sol', match: (p) => p.startsWith('/cours-sol') },
@@ -64,6 +67,7 @@ function CockpitHome() {
   const DL_COLORS = ['#FF9A1F', '#3B9CFF', '#A970FF', '#22C55E']
   const maxDl = Math.max(1, ...st.deadlines.map((x) => x.value))
   const next = nextActivity(t)
+  const myNext = nextRosterDuty()
   const ops = d.settings.opsNotes ?? []
   return (
     <main class="ck-main">
@@ -135,8 +139,8 @@ function CockpitHome() {
       <div class="ck-row ck-r3">
         <section class="ck-card"><h3>Activité des 7 derniers jours</h3><Week data={last7Days(t)} /></section>
         <section class="ck-card">
-          <h3><Icon name="calendarDots" />Prochaine activité</h3>
-          {next ? (
+          <h3><Icon name="calendarDots" />{myNext ? 'Ma prochaine activité' : 'Prochaine activité'}</h3>
+          {myNext ? <MyNextCard x={myNext} /> : next ? (
             <button class="ck-next" onClick={() => navigate(next.route)}>
               <Icon name={next.icon === 'plane' ? 'plane' : 'calendar'} />
               <div style={{ minWidth: 0 }}><div class="t ellipsis">{next.title}</div>{next.sub && <div class="s ellipsis">{next.sub}</div>}<div class="s"><Icon name="calendar" />{niceDay(next.day)}{next.time ? ` – ${next.time}` : ''}</div></div>
@@ -229,6 +233,22 @@ function AirportSheet({ current, onClose }: { current: string; onClose: () => vo
   )
 }
 
+/** Carte « Ma prochaine activité » (programme AIMS/eCrew) : heure de présentation en UTC et heure d'Alger. */
+function MyNextCard({ x }: { x: RosterItem }) {
+  const k = DUTY_KIND[x.kind]
+  return (
+    <button class="ck-next" style={{ '--a': k.color } as JSX.CSSProperties} onClick={() => navigate(`/programme?d=${x.day}`)}>
+      <Icon name={k.icon} />
+      <div style={{ minWidth: 0 }}>
+        <div class="t ellipsis">{x.kind === 'FLIGHT' ? `Vol ${x.label}` : `${x.code} — ${x.label}`}</div>
+        <div class="s"><Icon name="calendar" />{niceDay(x.day)}{x.allDay ? '' : ` · présentation ${x.report ?? x.start ?? '—'}Z`}</div>
+        {!x.allDay && (x.report ?? x.start) && <div class="s" style={{ color: '#FFC857' }}>{algerTime(utcInstant(x.day, (x.report ?? x.start)!))} heure d'Alger</div>}
+      </div>
+      <span class="chev"><Icon name="chevron" /></span>
+    </button>
+  )
+}
+
 const ABBR = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const niceDay = (d: string) => { const p = parseDay(d)!; return `${p.d} ${ABBR[p.m - 1]}` }
 
@@ -273,7 +293,7 @@ export function Hub({ kind }: { kind: 'formation' | 'planification' | 'suivi' })
   const st = dashboardStats(today())
   const H: Record<string, [string, [string, string, string, string][]]> = {
     formation: ['Formation', [['Simulateur', 'plane', '/simulateur', `${st.simUpcoming} séance(s) sur 7 jours`], ['Instruction en ligne', 'route', '/suivi/line', ''], ['Instruction PL', 'shield', '/suivi/pl', ''], ['Line Checks', 'seal', '/line-checks', `${st.lineChecks} pilote(s) suivis`], ['Qualifications', 'rosette', '/dossiers?cat=QUALIFICATIONS', ''], ['Instructeurs', 'people', '/dossiers?cat=INSTRUCTEURS', ''], ['Projets', 'hammer', '/projets', ''], ['Documentation', 'doc', '/documentation', '']]],
-    planification: ['Planification', [['Nouveau mémo vocal', 'mic', '/enregistrer', 'Parlez, l’application organise'], ['Boîte de réception', 'inbox', '/boite', ''], ['Agenda', 'calendar', '/agenda', ''], ['Tâches', 'checkbox', '/taches', `${st.tasks} ouverte(s)`], ['Rappels', 'bell', '/rappels', ''], ['Relances', 'reply', '/relances', ''], ['Morning Briefing', 'briefing', '/briefing', ''], ['Notes', 'note', '/notes', ''], ['Mémos vocaux', 'wave', '/memos', ''], ['Assistant', 'sparkles', '/assistant', ''], ['Recherche', 'search', '/recherche', '']]],
+    planification: ['Planification', [['Mon programme (AIMS)', 'calendar', '/programme', 'Vols, simulateur, bureau, repos'], ['Nouveau mémo vocal', 'mic', '/enregistrer', 'Parlez, l’application organise'], ['Boîte de réception', 'inbox', '/boite', ''], ['Agenda', 'calendar', '/agenda', ''], ['Tâches', 'checkbox', '/taches', `${st.tasks} ouverte(s)`], ['Rappels', 'bell', '/rappels', ''], ['Relances', 'reply', '/relances', ''], ['Morning Briefing', 'briefing', '/briefing', ''], ['Notes', 'note', '/notes', ''], ['Mémos vocaux', 'wave', '/memos', ''], ['Assistant', 'sparkles', '/assistant', ''], ['Recherche', 'search', '/recherche', '']]],
     suivi: ['Suivi & Évaluations', [["Vols d'évaluation", 'checklist', '/suivi/eval', `${st.evalActive} suivi(s) en cours`], ['Line Checks', 'seal', '/line-checks', ''], ['Instruction en ligne', 'route', '/suivi/line', ''], ['Instruction PL', 'shield', '/suivi/pl', ''], ['Rapports', 'chart', '/rapports', ''], ['Archives', 'archive', '/archives', '']]]
   }
   const [title, items] = H[kind]

@@ -137,7 +137,7 @@ export function byId<K extends CollectionKey>(key: K, id: string | null | undefi
 }
 
 const LABEL: Partial<Record<CollectionKey, string>> = { cases: 'Dossier', tasks: 'Tâche', notes: 'Note', memos: 'Mémo', events: 'Événement',
-  reminders: 'Rappel', followUps: 'Relance', people: 'Personne', lineChecks: 'Line Check', simSessions: 'Séance simulateur', simSwaps: 'Permutation', peqs: 'Équipage QT',
+  reminders: 'Rappel', followUps: 'Relance', people: 'Personne', lineChecks: 'Line Check', simSessions: 'Séance simulateur', simSwaps: 'Permutation', peqs: 'Équipage QT', roster: 'Activité du programme', rosterReports: 'Import eCrew',
   tracks: 'Suivi', courses: 'Cours au sol', projects: 'Projet', documents: 'Document', dictionary: 'Terme', templates: 'Modèle' }
 
 export function create<K extends CollectionKey>(key: K, item: Omit<ItemOf<K>, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }, opts: { log?: boolean } = {}): ItemOf<K> {
